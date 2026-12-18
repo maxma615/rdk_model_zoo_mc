@@ -239,8 +239,10 @@ Python 可接受的 NCHW 原型；请选择对应 NHWC 导出，或使用 Python
 旋转框运行时（`--task obb`）要求输入为边长可被 32 整除的方形、batch=1，
 并恰好有九个未量化 FLOAT32 NHWC 输出：stride 8/16/32 各有分类图
 （`--classes`，默认 15 个 DOTA 类别）、4 通道直接 LTRB 框图和 1 通道角度图。
-按空间形状和通道数匹配角色；类别数为 1 或 4 会与角度/框角色冲突而被拒绝，
-此类布局请显式传 `--classes`。解码遵循 `runtime/python/obb.py`：
+DOTA 按空间形状和通道数匹配。场景文字需传入 `--classes 1`，并保留
+`cls_8`、`box_8`、`angle_8` 和步长 16、32 对应的同前缀张量名。
+类别图与角度图的形状相同，名称缺失、重复或形状不符时会报错。
+四类别布局仍与框图冲突，暂不支持。解码遵循 `runtime/python/obb.py`：
 以单元中心为基准的 LTRB 距离乘 stride，角度按 `--angle-sign` 缩放并按
 `--angle-offset`（度）平移。默认对框做正则化（宽 ≥ 高、角度回绕）；
 `--no-regularize` 保留原始几何。

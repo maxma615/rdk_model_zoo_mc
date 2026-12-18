@@ -254,9 +254,11 @@ image save produces a nonzero exit.
 The oriented-box runtime (`--task obb`) requires a square input divisible by
 32, batch one and exactly nine unquantized FLOAT32 NHWC outputs: per stride
 8/16/32 one class map (`--classes`, default 15 DOTA classes), one 4-channel
-direct-LTRB box map and one 1-channel angle map. Roles are matched by spatial
-shape and channel count; class counts of 1 or 4 collide with the angle/box
-roles and are rejected, so pass an explicit `--classes` for such layouts.
+direct-LTRB box map and one 1-channel angle map. For DOTA, roles are matched by spatial
+shape and channel count. Scene text requires `--classes 1` and named heads
+`cls_8`, `box_8`, `angle_8` with the same prefixes for strides 16 and 32.
+The class and angle tensors have identical shapes. Missing or duplicate
+names fail validation. Four-class layouts remain ambiguous and unsupported.
 Decoding follows `runtime/python/obb.py`: LTRB distances scaled by the
 stride around the cell centre, angle scaled by `--angle-sign` and shifted by
 `--angle-offset` (degrees). Boxes are regularized by default (width ≥ height,
