@@ -268,7 +268,7 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb|reid|semseg\n"
       << "                       Task runtime to run (default: detect)\n"
-      << "  --head auto|dfl|ltrb\n"
+      << "  --head auto|dfl|ltrb|v5-v7\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -447,8 +447,11 @@ Options parse_options(int argc, char** argv) {
       (options.output_path.size() < 4 ||
        options.output_path.substr(options.output_path.size() - 4) != ".png"))
     throw std::runtime_error("Semantic class IDs require a lossless .png output");
-  if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb")
-    throw std::runtime_error("--head must be auto, dfl or ltrb");
+  if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
+      options.head != "v5-v7")
+    throw std::runtime_error("--head must be auto, dfl, ltrb or v5-v7");
+  if (options.head == "v5-v7" && (options.task != "detect" || options.resize_type != 0))
+    throw std::invalid_argument("v5-v7 requires --task detect --resize-type 0");
   if (options.resize_type != 0 && options.resize_type != 1)
     throw std::runtime_error("--resize-type must be 0 or 1");
   if (options.max_det && options.task != "detect" && options.task != "segment" &&
@@ -779,6 +782,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
                          const YoloDetect::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      options.head == "v5-v7" ? "native_cpp_yolov5_v7" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_ltrb"
                                 : "native_cpp_yolo_dfl",
       "detections", "in_memory_bgr_to_detections",
