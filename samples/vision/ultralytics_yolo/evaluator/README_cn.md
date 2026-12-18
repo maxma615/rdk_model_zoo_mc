@@ -1955,3 +1955,18 @@ PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluato
 
 评测使用上游 3D 验证器和权重对应的对数深度分箱。摘要按顺序覆盖左右图、
 相机标定和标注，样本数按图像对计算。
+
+### YOLO26-Distill COCO val2017
+
+在仓库根目录评测 640 输入、六个输出的浮点模型。板端改用编译后模型，
+选择 x5、s100、s100p 或 s600 后端，并为每次评测指定新目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco \
+  --root /datasets/coco --model yolo26n-distill.bpu.onnx --backend onnx \
+  --output-dir results/yolo26n-distill-float
+```
+
+两端统一使用 Model Zoo 等比例缩放、127 填充、0.001 分数阈值、
+0.70 分类别 NMS 和 pycocotools 检测评测。需提供 val2017 下的 5,000 张图和
+annotations/instances_val2017.json。比较浮点和板端结果前需分别核对图片与标注摘要。
