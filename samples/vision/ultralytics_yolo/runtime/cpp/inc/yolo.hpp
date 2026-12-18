@@ -811,6 +811,7 @@ class YoloClassify {
     int topk = 5;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
     bool reid = false;
+    bool semantic = false;
   };
   struct Input {
     std::vector<uint8_t> bgr;
@@ -835,6 +836,7 @@ class YoloClassify {
     int source_cols = 0;
   };
   struct Result {
+    std::vector<uint8_t> semantic_map;
     std::vector<float> embedding;
     std::vector<ClassificationScore> topk;
   };

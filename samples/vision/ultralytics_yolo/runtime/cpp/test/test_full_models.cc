@@ -464,6 +464,34 @@ void run_pose() {
                     (0.0 + kCenter) * 8.0, 1e-3));
 }
 
+void run_semantic(bool chw) {
+  install_input(640, 640);
+  const int classes = chw ? 19 : 150;
+  output_metadata = {chw ? float_map(classes, 80, 80) : float_map(80, 80, classes)};
+  fill_outputs = [&](hbDNNTensor *outputs, int count) {
+    expect(count == 1);
+    float *logits = tensor_data(outputs);
+    for (int i = 0; i < 6400; ++i) {
+      for (int c = 0; c < classes; ++c) {
+        const int index = chw ? c * 6400 + i : i * classes + c;
+        logits[index] = c == 0 ? 0.f : -1.f;
+        if (c == classes - 1 && i % 80 >= 40) logits[index] = 1.f;
+      }
+    }
+  };
+  yolo::YoloClassify::Config config;
+  config.semantic = true;
+  config.model_path = "semantic-fixture.bin";
+  yolo::YoloClassify model(config);
+  yolo::YoloClassify::Input input{constant_bgr(360, 640), 360, 640};
+  const auto result = model.predict(input).result;
+  expect(result.semantic_map.size() == 640u * 640u);
+  expect(result.semantic_map[319] == 0);
+  expect(result.semantic_map[320] == classes - 1);
+  expect(result.semantic_map.back() == classes - 1);
+  expect(result.embedding.empty() && result.topk.empty());
+}
+
 void run_classify() {
   install_input(224, 224);
   output_metadata.clear();
@@ -649,6 +677,8 @@ int main() {
     run_segment();
     run_pose();
     run_classify();
+    run_semantic(true);
+    run_semantic(false);
     run_obb();
   } catch (const std::exception &error) {
     std::printf("test_full_models: FAIL %s\n", error.what());

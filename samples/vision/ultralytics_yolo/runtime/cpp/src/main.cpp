@@ -150,6 +150,7 @@ int main(int argc, char** argv) {
     yolo::YoloClassify::Config config;
     config.model_path = options.model_path;
     config.reid = options.task == "reid";
+    config.semantic = options.task == "semseg";
     config.topk = options.topk;
     config.resize_type = options.resize_type;
     yolo::YoloClassify model(config);

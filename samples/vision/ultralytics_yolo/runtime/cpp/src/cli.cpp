@@ -253,6 +253,7 @@ size_t result_output_count(const YoloPose::Result& result) {
   return result.detections.size();
 }
 size_t result_output_count(const YoloClassify::Result& result) {
+  if (!result.semantic_map.empty()) return result.semantic_map.size();
   return result.embedding.empty() ? result.topk.size() : result.embedding.size();
 }
 size_t result_output_count(const YoloObb::Result& result) {
@@ -265,7 +266,7 @@ void print_usage(const char* program) {
   std::cout
       << "Usage: " << program << " [model] [image] [result.jpg] [options]\n"
       << "Options:\n"
-      << "  --task detect|segment|pose|classify|obb|reid\n"
+      << "  --task detect|segment|pose|classify|obb|reid|semseg\n"
       << "                       Task runtime to run (default: detect)\n"
       << "  --head auto|dfl|ltrb\n"
       << "                       Box decode contract (default: auto-detect\n"
@@ -403,6 +404,10 @@ Options parse_options(int argc, char** argv) {
         "source/reference_bin_models/pose/yolo11n_pose_bayese_640x640_nv12.bin";
     options.image_path = "test_data/bus.jpg";
     options.output_path = "pose_result.jpg";
+  } else if (options.task == "semseg") {
+    if (positional.size() < 2 || options.resize_type != 1)
+      throw std::runtime_error("Semantic segmentation requires model, image and letterbox");
+    options.output_path = "semantic_ids.png";
   } else if (options.task == "reid") {
     if (positional.size() != 2)
       throw std::runtime_error("ReID requires a model path and a person crop");
@@ -419,7 +424,7 @@ Options parse_options(int argc, char** argv) {
     if (!options.nms_given) options.nms_threshold = 0.2f;
   } else {
     throw std::runtime_error(
-        "--task must be detect, segment, pose, classify, reid or obb");
+        "--task must be detect, segment, pose, classify, reid, semseg or obb");
   }
   if (!positional.empty()) {
     options.model_path = positional[0];
@@ -434,6 +439,10 @@ Options parse_options(int argc, char** argv) {
     options.output_given = true;
   }
 
+  if (options.task == "semseg" &&
+      (options.output_path.size() < 4 ||
+       options.output_path.substr(options.output_path.size() - 4) != ".png"))
+    throw std::runtime_error("Semantic class IDs require a lossless .png output");
   if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb")
     throw std::runtime_error("--head must be auto, dfl or ltrb");
   if (options.resize_type != 0 && options.resize_type != 1)
@@ -611,6 +620,16 @@ void report_pose(const Options& options, const YoloPose::Prediction& run,
 
 void report_classify(const Options& options,
                      const YoloClassify::Prediction& run) {
+  if (options.task == "semseg") {
+    if (run.result.semantic_map.size() != 640 * 640)
+      throw std::runtime_error("Expected a 640x640 class map");
+    if (!options.benchmark || options.output_given) {
+      cv::Mat ids(640, 640, CV_8U, const_cast<uint8_t*>(run.result.semantic_map.data()));
+      if (!cv::imwrite(options.output_path, ids))
+        throw std::runtime_error("Cannot write semantic class IDs");
+    }
+    return;
+  }
   if (options.task == "reid") {
     std::cout << "[INFO] L2-normalized embedding:";
     for (float value : run.result.embedding) std::cout << " " << value;
@@ -808,13 +827,17 @@ int run_classify_benchmark(const Options& options, const SourceImage& source,
                            const YoloClassify::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, result_output_count(validation.result),
+      options.task == "semseg" ? "native_cpp_yolo_semseg" :
       options.task == "reid" ? "native_cpp_yolo_reid" : "native_cpp_yolo_classify",
+      options.task == "semseg" ? "semantic_class_ids" :
       options.task == "reid" ? "normalized_embedding" : "topk_predictions",
+      options.task == "semseg" ? "in_memory_bgr_to_semantic_class_ids" :
       options.task == "reid" ? "in_memory_bgr_to_l2_embedding" : "in_memory_bgr_to_topk_predictions",
       [](const Options& parsed) {
         YoloClassify::Config config;
         config.model_path = parsed.model_path;
         config.reid = parsed.task == "reid";
+        config.semantic = parsed.task == "semseg";
         config.topk = parsed.topk;
         config.resize_type = parsed.resize_type;
         return config;
