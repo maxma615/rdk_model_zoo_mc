@@ -6,6 +6,8 @@
 
 `prepare_native.py` 支持官方 `s-v2.0` 和 v7.0 全部五个尺寸，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
 
+使用 PyTorch 2.14 复现 YOLOv5l v7.0 浮点参考时，使用 `export --disable-mkldnn` 选择原生 CPU 路径。绝对和相对误差阈值保持不变，导出报告记录实际后端。
+
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
 | s-v2.0 | `2a149a48d65bf4d358d4289058ef6066cda8c7c9` | `9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3` |

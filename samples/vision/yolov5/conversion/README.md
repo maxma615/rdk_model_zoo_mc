@@ -6,6 +6,8 @@ English | [简体中文](README_cn.md)
 
 `prepare_native.py` supports official `s-v2.0` and all five v7.0 checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export. Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`). ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
 
+For the YOLOv5l v7.0 CPU reference on PyTorch 2.14, use `export --disable-mkldnn` to reproduce the native CPU path. The same absolute and relative tolerances apply. The report records the selected backend.
+
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
 | s-v2.0 | `2a149a48d65bf4d358d4289058ef6066cda8c7c9` | `9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3` |

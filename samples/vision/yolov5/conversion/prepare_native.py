@@ -77,6 +77,8 @@ def export(args):
     out.mkdir(parents=True, exist_ok=False)
     sys.path.insert(0, str(source))
     torch.set_num_threads(2)
+    if args.disable_mkldnn:
+        torch.backends.mkldnn.enabled = False
     # Official historical checkpoints contain serialized model classes.
     payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
     model = (payload.get("ema") or payload["model"]).float().eval()
@@ -145,6 +147,7 @@ def export(args):
               "checkpoint_size":checkpoint.stat().st_size,"torch":torch.__version__,"onnxruntime":ort.__version__,
               "raw_head_patch_bit_exact":True,"reference":"official eval decoded+raw outputs; raw heads permuted to NHWC before export-only patch",
               "checks":checks,"passed":True,"atol":1e-4,"rtol":1e-3,"output_names":names,"prefix":prefix}
+    report["mkldnn_enabled"] = torch.backends.mkldnn.enabled
     (out / "export-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 
@@ -156,6 +159,8 @@ def main():
     cal.add_argument("--images", type=Path, required=True)
     cal.add_argument("--output", type=Path, required=True)
     exp = commands.add_parser("export")
+    exp.add_argument("--disable-mkldnn", action="store_true",
+                     help="Use PyTorch native CPU kernels for the reference and export checks")
     exp.add_argument("--source", type=Path, required=True)
     exp.add_argument("--checkpoint", type=Path, required=True)
     exp.add_argument("--variant", choices=PROFILES, required=True)
