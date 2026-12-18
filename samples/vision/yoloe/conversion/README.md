@@ -243,3 +243,5 @@ python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visu
 ```
 
 Text encoding requires local `mobileclip2_b.ts` in the working directory plus Ultralytics CLIP. A visual prompt NPZ must contain a uint8 RGB image (640, 640, 3) named `rgb` and aligned binary `masks` (N, 640, 640), ordered as in the label list. Use reference images disjoint from the evaluation split. The manifest records prompt provenance and differences against the original unfused network. Both paths use the dense one-to-many head.
+
+For CPU parity checks affected by oneDNN rounding, add `--native-cpu` to run the PyTorch reference and export without oneDNN. The same error tolerances apply. The manifest records the backend setting and library versions.

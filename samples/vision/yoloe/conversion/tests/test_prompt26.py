@@ -3,14 +3,28 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+import torch
 
 import numpy as np
 
-from samples.vision.yoloe.conversion.export_prompt26 import visual_prompt
+from samples.vision.yoloe.conversion.export_prompt26 import export, visual_prompt
 
 
 class PromptTest(unittest.TestCase):
+    @patch("samples.vision.yoloe.conversion.export_prompt26._export")
+    def test_native_backend_restored_after_failed_export(self, run):
+        def check(args):
+            self.assertFalse(torch.backends.mkldnn.enabled)
+            raise ValueError("mismatch")
+
+        run.side_effect = check
+        initial = torch.backends.mkldnn.enabled
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            export(Mock(native_cpu=True))
+        self.assertEqual(torch.backends.mkldnn.enabled, initial)
+
     def test_binary_prompt_order_and_scaling(self):
         rgb = np.zeros((640, 640, 3), np.uint8)
         rgb[:, :, 2] = 255

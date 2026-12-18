@@ -240,3 +240,5 @@ python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visu
 ```
 
 文本编码需要在当前目录放置 `mobileclip2_b.ts` 并安装 Ultralytics CLIP。视觉提示 NPZ 包含名为 `rgb` 的 uint8 RGB 图像 (640, 640, 3)，以及名为 `masks` 的二值掩码 (N, 640, 640)。掩码按类别列表排序，参考图像与验证集分开。清单记录提示来源和相对原始未融合网络的输出误差。两条路径都使用一对多预测头。
+
+如果 oneDNN 的舍入差异影响 CPU 一致性检查，可加 `--native-cpu`，在 PyTorch 参考推理和导出期间禁用 oneDNN。误差阈值保持不变，清单记录后端设置和库版本。

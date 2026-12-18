@@ -45,6 +45,13 @@ def forward(head, features):
 
 @torch.no_grad()
 def export(args):
+    if getattr(args, "native_cpu", False):
+        with torch.backends.mkldnn.flags(enabled=False):
+            return _export(args)
+    return _export(args)
+
+
+def _export(args):
     labels = json.loads(args.labels.read_text())
     if (not isinstance(labels, list) or not labels or not all(isinstance(n, str) and n.strip() for n in labels)
             or len(set(labels)) != len(labels)):
@@ -90,7 +97,8 @@ def export(args):
             errors[field] = float((actual - expected).abs().max())
         meta = dict(labels=labels, mode="visual" if args.visual else "text", weights_sha256=digest(args.weights),
                     prompt_source_sha256=digest(source), onnx_sha256=digest(path), opset=args.opset,
-                    max_absolute_errors=errors)
+                    torch_mkldnn_enabled=torch.backends.mkldnn.enabled, torch_version=str(torch.__version__),
+                    ort_version=ort.__version__, max_absolute_errors=errors)
         (Path(tmp) / "manifest.json").write_text(json.dumps(meta, indent=2, allow_nan=False))
         Path(tmp).rename(args.output)
         print(errors)
@@ -103,4 +111,6 @@ if __name__ == "__main__":
     parser.add_argument("--visual", type=Path, help="NPZ with aligned rgb and masks instead of text prompts")
     parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--native-cpu", action="store_true",
+                        help="Disable oneDNN for the PyTorch reference and export, keeping parity tolerances unchanged")
     export(parser.parse_args())
