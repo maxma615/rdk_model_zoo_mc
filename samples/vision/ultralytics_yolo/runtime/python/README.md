@@ -15,6 +15,7 @@ python/
 ├── backend.py  # Shared tensor binding, runner and runtime metadata
 ├── classify.py  # Classification task and Softmax/Top-K decode
 ├── cli.py  # Platforms, published assets, dispatch, listing and rendering
+├── dense_output.py  # NV12 semantic and ReID evaluation
 ├── detect.py  # Detection tasks (DFL / YOLOv10 / YOLO26) with decode and shared geometry
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── obb.py  # Rotated-box task and rotated NMS decode

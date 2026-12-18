@@ -101,40 +101,52 @@ def evaluate(pairs, dataset, predict):
 
 
 def main():
-    import onnxruntime as ort
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, choices=EXPECTED)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     args = parser.parse_args()
     if not 0 <= args.limit <= EXPECTED[args.dataset]:
         parser.error("limit must be 0 or a valid subset size")
     pairs = validation_pairs(args.root, args.dataset)
     if args.limit:
         pairs = pairs[:args.limit]
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 4
-    session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
-    image_input, = session.get_inputs()
-    output, = session.get_outputs()
-    if image_input.shape != [1, 3, 640, 640] or output.shape != [1, 640, 640]:
-        raise ValueError("Use the original static class-map ONNX export")
-    names = session.get_modelmeta().custom_metadata_map.get("names")
-    if names:
-        import ast
-        if len(ast.literal_eval(names)) != int((label_lut(args.dataset) != 255).sum()):
-            raise ValueError("Checkpoint and evaluation dataset have different class counts")
+    if args.backend == "onnx":
+        import onnxruntime as ort
 
-    def predict(canvas):
-        rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
-        return session.run(None, {image_input.name: rgb})[0][0]
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 4
+        session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
+        image_input, = session.get_inputs()
+        output, = session.get_outputs()
+        if image_input.shape != [1, 3, 640, 640] or output.shape != [1, 640, 640]:
+            raise ValueError("Use the original static class-map ONNX export")
+        names = session.get_modelmeta().custom_metadata_map.get("names")
+        if names:
+            import ast
+            if len(ast.literal_eval(names)) != int((label_lut(args.dataset) != 255).sum()):
+                raise ValueError("Checkpoint and evaluation dataset have different class counts")
+
+        def predict(canvas):
+            rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
+            return session.run(None, {image_input.name: rgb})[0][0]
+        backend = "onnxruntime-cpu"
+        version = ort.__version__
+    else:
+        from samples.vision.ultralytics_yolo.runtime.python.dense_output import DenseOutput
+
+        model = DenseOutput(args.model, args.backend, classes=int((label_lut(args.dataset) != 255).sum()))
+        predict = model.predict
+        backend = args.backend
+        import hbm_runtime
+        version = getattr(hbm_runtime, "__version__", None)
 
     result = evaluate(pairs, args.dataset, predict)
-    result.update(full_split=len(pairs) == EXPECTED[args.dataset], backend="onnxruntime-cpu",
-                  runtime_version=ort.__version__, model=args.model.name,
+    result.update(full_split=len(pairs) == EXPECTED[args.dataset], backend=backend,
+                  runtime_version=version, model=args.model.name,
                   model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest())
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)

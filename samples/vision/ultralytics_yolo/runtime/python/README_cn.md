@@ -15,6 +15,7 @@ python/
 ├── backend.py  # 共享张量绑定、Runner 与运行时 metadata
 ├── classify.py  # 分类任务与 Softmax/Top-K 解码
 ├── cli.py  # 平台、发布资产、任务分发、列表与结果展示
+├── dense_output.py  # 单输出 NV12 语义分割和重识别评测
 ├── detect.py  # 检测任务（DFL / YOLOv10 / YOLO26）与解码、共享几何
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── obb.py  # 旋转框任务与旋转 NMS 解码

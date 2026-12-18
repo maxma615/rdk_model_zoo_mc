@@ -37,7 +37,7 @@ JSON 保存比例、数据与模型摘要及混淆矩阵。每次指定新的输
 加 `--limit 10` 可在检查完整数据目录后进行抽样。CPU 基准与板端指标分开登记。
 
 ```bash
-python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_sem.py \
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_sem \
   --dataset ade20k --root /data/ADEChallengeData2016 \
   --model /models/yolo26n-sem-ade20k.onnx --output ade20k-n-fp32.json
 ```
@@ -55,6 +55,15 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
   --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
   --output-dir results/market-n
 ```
+
+### 语义分割与重识别板端评测
+
+上述两个模块默认使用 ONNX。板端在仓库根目录运行同一命令，增加
+`--backend x5|s100|s100p|s600` 中对应的一项，并换用目标板编译文件。
+语义分割传入 `--model` 和新的 `--output`，重识别传入 `--model` 和新的 `--output-dir`。
+板端需要 hbm_runtime 和匹配的 NV12 输入。语义分割输出步幅 8 的分类分数，
+重识别输出 512 维特征。输出为整数时要求有效的 SCALE 元数据。
+请对照相同数据摘要、样本数与模型版本，分别保留浮点和板端结果。
 
 <a id="directory"></a>
 ## 目录结构

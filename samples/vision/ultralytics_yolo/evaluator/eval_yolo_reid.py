@@ -9,7 +9,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import onnxruntime as ort
 
 from samples.vision.osnet.evaluator.metrics import records, retrieval
 
@@ -26,18 +25,36 @@ def main():
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     args = parser.parse_args()
     query = records(args.dataset / "query")
     gallery = records(args.dataset / "bounding_box_test")
     if (len(query), len(gallery)) != (3368, 15913):
         parser.error("Need 3368 query and 15913 valid gallery images")
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 4
-    session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
-    image, = session.get_inputs()
-    embedding, = session.get_outputs()
-    if len(embedding.shape) != 2 or embedding.shape[1] != 512:
-        raise ValueError("Expected a 512-dimensional embedding model")
+    if args.backend == "onnx":
+        import onnxruntime as ort
+
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 4
+        session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
+        image, = session.get_inputs()
+        embedding, = session.get_outputs()
+        if len(embedding.shape) != 2 or embedding.shape[1] != 512:
+            raise ValueError("Expected a 512-dimensional embedding model")
+        def predict(crop):
+            return session.run(None, {image.name: crop_tensor(crop)})[0]
+
+        backend = "onnxruntime-cpu"
+        version = ort.__version__
+    else:
+        from samples.vision.ultralytics_yolo.runtime.python.dense_output import DenseOutput
+
+        model = DenseOutput(args.model, args.backend)
+        predict = model.predict
+        backend = args.backend
+        import hbm_runtime
+        version = getattr(hbm_runtime, "__version__", None)
+
     args.output_dir.mkdir(parents=True, exist_ok=False)
     features = np.empty((len(query) + len(gallery), 512), dtype=np.float32)
     digest = hashlib.sha256()
@@ -47,7 +64,7 @@ def main():
         crop = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if crop is None:
             raise ValueError(f"Invalid crop {path}")
-        vector = session.run(None, {image.name: crop_tensor(crop)})[0]
+        vector = predict(crop)
         if vector.shape != (1, 512) or not np.isfinite(vector).all() or not np.linalg.norm(vector):
             raise ValueError(f"Invalid embedding for {path}")
         features[index] = vector[0]
@@ -55,8 +72,8 @@ def main():
             print(f"Captured {index + 1}/{len(features)}", flush=True)
     np.save(args.output_dir / "features.npy", features)
     score = retrieval(query, gallery, features[:len(query)], features[len(query):])
-    score.update(dataset="Market1501", dataset_sha256=digest.hexdigest(), backend="onnxruntime-cpu",
-                 runtime_version=ort.__version__, model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest(),
+    score.update(dataset="Market1501", dataset_sha256=digest.hexdigest(), backend=backend,
+                 runtime_version=version, model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest(),
                  model=args.model.name, query=len(query), gallery=len(gallery), input_size=448)
     (args.output_dir / "metrics.json").write_text(json.dumps(score, indent=2, allow_nan=False) + "\n")
     print(score)

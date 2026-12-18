@@ -38,7 +38,7 @@ ratios, input and model digests, and the confusion matrix. Use a new output file
 `--limit 10` selects a smoke run after split checks. CPU results are separate from board metrics.
 
 ```bash
-python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_sem.py \
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_sem \
   --dataset ade20k --root /data/ADEChallengeData2016 \
   --model /models/yolo26n-sem-ade20k.onnx --output ade20k-n-fp32.json
 ```
@@ -57,6 +57,16 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
   --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
   --output-dir results/market-n
 ```
+
+### Board evaluation for semantic segmentation and ReID
+
+Both modules default to ONNX. From the repository root, add the matching
+`--backend x5|s100|s100p|s600` option to the corresponding command above.
+Pass a target-specific compiled file to `--model`, with a fresh `--output` for
+semantic masks or `--output-dir` for ReID. Board execution needs hbm_runtime
+and NV12 inputs with stride-8 semantic scores or a 512-element feature vector.
+Integer outputs require valid SCALE metadata. Compare matching dataset digests,
+sample counts and model versions and keep CPU and board results separate.
 
 <a id="directory"></a>
 ## Directory structure
