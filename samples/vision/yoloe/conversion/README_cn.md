@@ -229,3 +229,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+## YOLOE-26 固定文本或视觉提示
+
+使用本地 YOLOE-26 分割权重和按类别顺序排列的 JSON 字符串列表。脚本在导出时固定提示，更换提示后需要重新导出和校准。生成的十路直接回归模型走 Ultralytics YOLO 分割推理流程。上文的 4585 类 PF 配方仅用于免提示权重。
+
+```bash
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --opset 11 --output prompt-x5
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visual prompts.npz --opset 17 --output visual-s
+```
+
+文本编码需要在当前目录放置 `mobileclip2_b.ts` 并安装 Ultralytics CLIP。视觉提示 NPZ 包含名为 `rgb` 的 uint8 RGB 图像 (640, 640, 3)，以及名为 `masks` 的二值掩码 (N, 640, 640)。掩码按类别列表排序，参考图像与验证集分开。清单记录提示来源和相对原始未融合网络的输出误差。两条路径都使用一对多预测头。

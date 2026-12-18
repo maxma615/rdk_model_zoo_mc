@@ -232,3 +232,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+## YOLOE-26 with fixed text or visual prompts
+
+Use `export_prompt26.py` with a local YOLOE-26 segmentation checkpoint and an ordered JSON list of class names. The script embeds one prompt set at export time. Re-export and recalibrate to change prompts. It produces a ten-output direct-LTRB graph for the Ultralytics YOLO segmentation runtime, separate from the 4585-class PF recipes above.
+
+```bash
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --opset 11 --output prompt-x5
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visual prompts.npz --opset 17 --output visual-s
+```
+
+Text encoding requires local `mobileclip2_b.ts` in the working directory plus Ultralytics CLIP. A visual prompt NPZ must contain a uint8 RGB image (640, 640, 3) named `rgb` and aligned binary `masks` (N, 640, 640), ordered as in the label list. Use reference images disjoint from the evaluation split. The manifest records prompt provenance and differences against the original unfused network. Both paths use the dense one-to-many head.
