@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Paired COCO val2017 evaluation for YOLO26 six-output one-to-one detectors."""
+"""Paired COCO val2017 evaluation for YOLO26 one-to-one detectors and split RT-DETR."""
 import argparse
 import hashlib
 import json
@@ -51,7 +51,7 @@ def float_predictor(model):
     return predict
 
 
-def evaluate(model, root, backend, out):
+def evaluate(model, root, backend, out, decoder=None):
     from pycocotools.coco import COCO
     from pycocotools.cocoeval import COCOeval
 
@@ -61,7 +61,10 @@ def evaluate(model, root, backend, out):
     images = sorted(truth.getImgIds())
     if len(images) != 5000 or len(categories) != 80:
         raise ValueError("Expected all 5000 COCO val2017 images and 80 classes")
-    if backend == "onnx":
+    if decoder is not None:
+        from samples.vision.ultralytics_yolo.runtime.python.rtdetr import predictor
+        predict = predictor(model, decoder, backend, SCORE)
+    elif backend == "onnx":
         predict = float_predictor(model)
     else:
         from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
@@ -98,6 +101,10 @@ def evaluate(model, root, backend, out):
                    model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(), backend=backend,
                    score_threshold=SCORE, nms_threshold=NMS, box_ap=float(evaluator.stats[0]),
                    ap50=float(evaluator.stats[1]), ap75=float(evaluator.stats[2]))
+    if decoder is not None:
+        receipt.pop("nms_threshold")
+        receipt.update(decoder_sha256=hashlib.sha256(decoder.read_bytes()).hexdigest(),
+                       decoder_backend="onnxruntime-cpu", query_class_topk=300, resize="stretch")
     (out / "metrics.json").write_text(json.dumps(receipt, allow_nan=False, indent=2) + "\n")
 
 
@@ -107,5 +114,6 @@ if __name__ == "__main__":
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--rtdetr-decoder", type=Path, help="RT-DETR decoder ONNX paired with --model encoder")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.backend, args.output_dir)
+    evaluate(args.model, args.root, args.backend, args.output_dir, args.rtdetr_decoder)
