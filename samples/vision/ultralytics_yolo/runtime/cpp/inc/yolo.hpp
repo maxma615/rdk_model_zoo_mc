@@ -49,6 +49,18 @@
 
 namespace yolo {
 
+// Apply a global score cap after class-wise suppression. Preserve ties.
+template <class Detection>
+inline void limit_detections(std::vector<Detection>& items, int cap) {
+  if (cap <= 0 || items.size() <= static_cast<size_t>(cap)) return;
+  std::stable_sort(items.begin(), items.end(),
+                   [](const Detection& a, const Detection& b) {
+                     return a.score > b.score;
+                   });
+  items.resize(static_cast<size_t>(cap));
+}
+
+
 // ---------------------------------------------------------------------------
 // Tensor views and shared head contracts (pure, host-testable).
 // ---------------------------------------------------------------------------
@@ -582,6 +594,7 @@ class YoloDetect {
     float score_threshold = 0.25f;
     float nms_threshold = 0.7f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   // Caller-owned BGR pixels plus source geometry; the CLI loads the image.
   struct Input {
@@ -659,6 +672,7 @@ class YoloSegment {
     float mask_threshold = 0.5f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
     int classes = 80;
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   struct Input {
     std::vector<uint8_t> bgr;
@@ -884,6 +898,7 @@ class YoloObb {
     float angle_offset_degrees = 0.0f;
     bool regularize_obb = true;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   struct Input {
     std::vector<uint8_t> bgr;

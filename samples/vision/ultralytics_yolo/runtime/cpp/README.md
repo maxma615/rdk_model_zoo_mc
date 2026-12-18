@@ -147,6 +147,7 @@ Detect/pose/segment draw a result image; classify prints Top-K only.
 |---|---|---|
 | `--task` | `detect` | Task runtime: detect, segment, pose, classify, reid or obb |
 | `--head` | `auto` | auto/dfl/ltrb; detect only |
+| `--max-det` | unlimited | Global post-NMS output limit for detect, obb and segment. Use 100 for Web benchmarks. The JSON records an explicit limit as max_det. |
 | `--score-thres` | `0.25` | Score cutoff (raw-logit comparison internally) |
 | `--nms-thres` | `0.7` detect, `0.45` segment/pose, `0.2` obb | NMS IoU threshold |
 | `--kpt-conf-thres` | `0.5` | Pose keypoint confidence |
