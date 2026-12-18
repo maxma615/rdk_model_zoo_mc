@@ -25,6 +25,25 @@ class StereoDecodeTest(unittest.TestCase):
 
 
 class StereoCaptureTest(unittest.TestCase):
+    def test_camera_export(self):
+        import tempfile
+        from pathlib import Path
+        import numpy as np
+        from samples.vision.ultralytics_yolo.evaluator.eval_yolo_s3d import write_camera
+
+        calib = dict(fx=700, fy=701, cx=620, cy=190, baseline=.54)
+        grid = np.linspace(-1, 4, 64, dtype=np.float32)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_camera(root, "000001", calib, grid)
+            np.testing.assert_array_equal(np.loadtxt(root / "000001.camera"), [*calib.values(), *grid])
+            with self.assertRaises(FileExistsError):
+                write_camera(root, "000001", calib, grid)
+            with self.assertRaises(ValueError):
+                write_camera(root, "bad", calib, grid[::-1])
+            with self.assertRaises(ValueError):
+                write_camera(root, "bad", dict(calib, baseline=0), grid)
+
     def test_capture_identity(self):
         import tempfile
         from pathlib import Path

@@ -325,3 +325,16 @@ build-stereo/stereo_capture model.bin left.jpg right.jpg pair.f32
 输出文件采用连续 float32，形状为 `[1, 84, 9828]`。可以使用 `numpy.fromfile("pair.f32", dtype=numpy.float32).reshape(1, 84, 9828)` 与 Python 的 `StereoOutput.predict` 核对。此工具用于检查前处理、左右图顺序和原始预测。KITTI 3D 解码与计分还需相机标定、匹配的深度采样值和验证集标注。
 
 X5 的连续内存池有限。建议先完成 C++ 采集并退出进程，再加载 Python 模型做比对，避免两个运行时同时占用模型缓冲区。
+
+### KITTI Chen 双目端到端测速
+
+运行浮点评测脚本 `eval_yolo_s3d.py` 时增加 `--camera-dir cameras`，将首对图像的网络坐标系内参、以米为单位的基线和该权重的 64 个对数深度采样值写入同名文件。使用该帧的左右图与对应的量化模型。以下命令需要提前设置源码清单和可执行文件的 SHA-256。
+
+```bash
+for streams in 1 2; do
+  build-stereo/stereo_capture model.bin left/000001.jpg right/000001.jpg cameras/000001.camera \
+    "$streams" "e2e-$streams.json" "$SOURCE_SHA" "$EXE_SHA" || exit 1
+done
+```
+
+计时从内存中的两张 BGR 图开始，到生成三维框结束，包含图像变换、数据传输、推理、NMS、深度融合与朝向解码。每路独立加载模型，每轮预热 20 对后计时 200 对，共 3 轮。吞吐单位为图像对每秒。双路内存不足时须记录失败，不能用单路结果推算。

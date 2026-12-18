@@ -40,7 +40,19 @@ def read_capture(path, hashes, previous):
         return raw, identity
 
 
-def evaluate(model, root, output, split, capture=None):
+def write_camera(directory, stem, calib, grid):
+    """Export one loader-adjusted camera and the exact log-depth grid for C++."""
+    values = np.asarray([calib[k] for k in ("fx", "fy", "cx", "cy", "baseline")], dtype=np.float64)
+    grid = np.asarray(grid, dtype=np.float32)
+    if (grid.shape != (64,) or not np.isfinite(grid).all() or not np.all(np.diff(grid) > 0)
+            or not np.isfinite(values).all() or np.any(values[[0, 1, 4]] <= 0)):
+        raise ValueError("Invalid S3D calibration or depth grid")
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / (stem + ".camera")).open("x") as stream:
+        np.savetxt(stream, np.concatenate([values, grid]))
+
+
+def evaluate(model, root, output, split, capture=None, camera_dir=None):
     import onnxruntime as ort
     import torch
     import yaml
@@ -86,6 +98,8 @@ def evaluate(model, root, output, split, capture=None):
             hashes.append(file_hash.hexdigest())
             digest.update(path.name.encode() + file_hash.digest())
         batch = val.preprocess(batch)
+        if camera_dir is not None and i == 0:
+            write_camera(camera_dir, left.stem, batch["calib"][0], grid)
         image = batch["img"].numpy()
         if image.shape != (1, 6, 384, 1248):
             raise ValueError(image.shape)
@@ -118,5 +132,6 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--split", choices=["dev", "test"], default="test")
     parser.add_argument("--capture", type=Path, help="Board NPZ directory. Use the matching FP32 ONNX for metadata.")
+    parser.add_argument("--camera-dir", type=Path, help="Export first pair calibration for the C++ benchmark")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.output, args.split, args.capture)
+    evaluate(args.model, args.root, args.output, args.split, args.capture, args.camera_dir)
