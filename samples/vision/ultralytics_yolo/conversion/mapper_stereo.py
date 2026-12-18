@@ -47,6 +47,10 @@ def paired_config(plan):
     for key in ("input_type_rt", "input_type_train", "input_layout_train", "norm_type", "scale_value"):
         inputs[key] = f"{inputs[key]};{inputs[key]}"
     cal = config["calibration_parameters"]
+    if plan.toolchain.x5_protocol and plan.quantized == "int16":
+        # The stereo matching branch is precision-sensitive. Do not force
+        # its disparity softmax input and output back to eight bits.
+        cal["optimization"] = "set_all_nodes_int16"
     cal["cal_data_dir"] = ";".join(str(plan.calibration_dir / side) for side in ("left", "right"))
     cal["cal_data_type"] = "float32;float32"
     return yaml.safe_dump(config, sort_keys=False)
@@ -100,6 +104,7 @@ if __name__ == "__main__":
     parser.add_argument("--ws", type=Path, required=True, help="New output directory")
     parser.add_argument("--onnx", type=Path, required=True)
     parser.add_argument("--count", type=int, default=32)
+    parser.add_argument("--quantized", choices=("int8", "int16"), default="int8")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--prepare-only", action="store_true")
     compile_stereo(parser.parse_args())
