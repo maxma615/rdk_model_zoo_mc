@@ -146,5 +146,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
     parser.add_argument("--test-image", required=True, type=Path)
+    parser.add_argument("--disable-mkldnn", action="store_true")
     args = parser.parse_args()
+    if args.disable_mkldnn:
+        torch.backends.mkldnn.enabled = False
     convert(args.weights, args.output, args.opset, args.annotation, args.sha256, args.test_image)
