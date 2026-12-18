@@ -292,3 +292,15 @@ the bundled fixture.
   tensors but does not fix a corpus or sample count, so regenerated
   artifacts carry their own identity, distinct from the published ones.
 - `march` values other than the committed ones are unclaimed experiments.
+
+### PP-OCRv6 medium recognition graph
+
+From the repository root, use the [pinned upstream asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/PP-OCRv6_medium_rec.onnx), a real word crop and a new directory. The host check uses onnxslim 0.1.98, ONNX Runtime 1.31.0, ONNX, NumPy and OpenCV.
+
+```bash
+python -m samples.vision.paddle_ocr.conversion.freeze_v6_medium \
+  --source PP-OCRv6_medium_rec.onnx --crop word.png --output medium-check \
+  --dictionary samples/vision/paddle_ocr/test_data/s100/ppocrv6_dict.txt
+```
+
+The tool compares the embedded 18,708 characters in order, freezes 1×3×48×320 and compares every output and per-position argmax against the dynamic graph on three inputs. It writes rec.onnx and verification.json. This check uses the same tensors on both graphs and does not establish the origin of the previous S100 binary or a dataset recognition score.

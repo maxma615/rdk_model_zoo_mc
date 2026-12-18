@@ -271,3 +271,15 @@ hrt_model_exec model_info --model_file \
 - 原始校准语料未入库；辅助脚本准备张量但不固定语料与样本数，因此不
   声明再生成制品与已发布制品等价。
 - 非随仓 march 取值属于未声明的实验。
+
+### PP-OCRv6 medium 识别图
+
+在仓库根目录使用[指定的上游文件](https://github.com/ultralytics/assets/releases/download/v8.4.0/PP-OCRv6_medium_rec.onnx)、一张真实文字裁剪图和新的输出目录。主机验证使用 onnxslim 0.1.98、ONNX Runtime 1.31.0、ONNX、NumPy 和 OpenCV。
+
+```bash
+python -m samples.vision.paddle_ocr.conversion.freeze_v6_medium \
+  --source PP-OCRv6_medium_rec.onnx --crop word.png --output medium-check \
+  --dictionary samples/vision/paddle_ocr/test_data/s100/ppocrv6_dict.txt
+```
+
+工具逐项核对内置的 18,708 个字符及顺序，固定输入为 1×3×48×320，并用三组相同输入对照动态与静态图的完整输出和各位置最大值索引。输出为 rec.onnx 和 verification.json。该检查无法确认旧版 S100 制品的来源，数据集识别精度需单独评测。
