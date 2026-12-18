@@ -218,6 +218,8 @@ python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_de
   --weights yolo26n-objv1-150.pt --opset 11 --image test.jpg --output objv1-detect-n-x5
 ```
 
+板端 C++ 使用 `--task detect --head objv1`。Python 使用 `YOLO26DetectConfig(model_path=path, classes_num=365, objects365=True)`。输入为 640 × 640 等比例填充图。跨尺度保留最高 300 个位置与类别组合，不做 NMS。显示名称请按导出清单中的 `labels` 读取。
+
 ### YOLO26 Objects365v1 实例分割
 
 从仓库根目录执行。支持 n/s/m/l/x 五档预训练权重。X5 使用 opset 11，S100、S100P 和 S600 使用 17。每次使用新目录。该工具显式启用 one-to-one 分支，按权重中的 365 类顺序核对每个尺度的分类分数和边框距离。另核对 32 个掩码系数和原型图。示例图仅验证导出一致性。请使用 Objects365v1 的对应标注评价准确率。
