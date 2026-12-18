@@ -784,3 +784,16 @@ Market 专用权重与 MSMT17 权重分开记录。
 PYTHONPATH="$YOLO26_REID_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_market.py \
   --weights yolo26n-reid-market.pt --reference yolo26n-reid-market.onnx --output yolo26n-reid-market.bpu.onnx
 ```
+
+### YOLOv8 和 YOLO11 DOTA 旋转框
+
+使用 Ultralytics 8.4.153，按 1024 输入尺寸导出 15 类 DOTA 权重。
+图内完成 DFL 距离解码和角度弧度转换。三个尺度分别输出类别分数原值、
+四个距离和角度，共九个 NHWC 张量，复用 LTRBOBBContract。
+后处理无需重复执行 DFL 或角度 sigmoid。保存前使用固定种子输入，
+逐个锚点与原始 PyTorch 的 NMS 前预测对齐。该检查不计算 DOTA AP。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/export_dfl_obb.py \
+  --weights yolo11n-obb.pt --output yolo11n-obb.bpu.onnx --imgsz 1024
+```

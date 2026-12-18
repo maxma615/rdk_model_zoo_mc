@@ -836,3 +836,17 @@ Model Zoo paths. Report this checkpoint separately from MSMT17 weights.
 PYTHONPATH="$YOLO26_REID_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_market.py \
   --weights yolo26n-reid-market.pt --reference yolo26n-reid-market.onnx --output yolo26n-reid-market.bpu.onnx
 ```
+
+### YOLOv8 and YOLO11 DOTA OBB
+
+With Ultralytics 8.4.153, export each local 15-class checkpoint at 1024.
+The graph computes DFL distances and converts angle logits to radians.
+The nine NHWC outputs (class logits, distances, angle for each stride)
+use the existing LTRBOBBContract. Do not apply a second DFL or angle sigmoid.
+Before saving, the exporter checks all anchors against the original PyTorch
+pre-NMS predictions on a seeded tensor. This check does not measure DOTA AP.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/export_dfl_obb.py \
+  --weights yolo11n-obb.pt --output yolo11n-obb.bpu.onnx --imgsz 1024
+```
