@@ -55,7 +55,8 @@ CliOptions parse_cli(int argc, char **argv) {
   const std::set<std::string> values{
       "--target",    "--variant",     "--model-path", "--model-sha256",
       "--test-img",  "--label-file",  "--output",     "--score-thres",
-      "--nms-thres", "--resize-type", "--max-det"};
+      "--nms-thres", "--resize-type", "--max-det",
+      "--pipeline-streams", "--runtime-source-sha256"};
   std::map<std::string, std::string> args;
   for (int i = 1; i < argc; ++i) {
     std::string key = argv[i];
@@ -102,6 +103,14 @@ CliOptions parse_cli(int argc, char **argv) {
     options.config.resize_type = integer(args["--resize-type"]);
   if (args.count("--max-det"))
     options.config.max_det = integer(args["--max-det"]);
+  if (args.count("--pipeline-streams") || args.count("--runtime-source-sha256")) {
+    const auto streams = args["--pipeline-streams"];
+    options.source_sha256 = args["--runtime-source-sha256"];
+    if ((streams != "1" && streams != "2") || options.source_sha256.size() != 64 ||
+        options.source_sha256.find_first_not_of("0123456789abcdef") != std::string::npos)
+      throw std::invalid_argument("Benchmark requires 1 or 2 streams and lowercase source SHA256");
+    options.streams = integer(streams);
+  }
   validate_config(options.config);
   return options;
 }
@@ -112,6 +121,7 @@ Required: --target x5|s100|s100p|s600 --variant 11s|11m|11l|26n|26s|26m|26l|26x|
 Use --local-float for unpublished combinations with a verified model digest. S models need separately converted float outputs.
 Options: --score-thres 0.25 --nms-thres 0.7 (E11 only) --resize-type 1
   --max-det 300 --multi-label (E26 only) --no-morph --no-contour --help
+Benchmark only: --pipeline-streams 1|2 --runtime-source-sha256 HEX64 writes benchmark.json.
 S E11 CLI enables 5x5 opening by default; the library default is off.
 Output: report.json, annotated.png, masks/*.png (0/255 ROI masks; empty ROI has no PNG).
 No downloads or board identity override. Use launcher.py for publication selection and run logs.

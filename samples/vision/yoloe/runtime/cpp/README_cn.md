@@ -271,3 +271,9 @@ cmake --build /tmp/yoloe-board-lib --parallel 4
 ### 本地转换验证
 
 可通过 Python 入口指定 `--target`、`--variant`、`--model-path` 和 `--local-float-sha256` 验证四板的 11s/m/l、26n/s/m/l/x 免提示模型。需要十个浮点输出头。原生 C++ 命令行使用 `--local-float` 与 `--model-sha256`。未收录的组合没有发布资产 ID，不能据此视为已支持。实际执行仍校验板卡、文件摘要与张量。
+
+### 板端吞吐量
+
+在 Linux 板端直接运行原生程序。保持模型、词表、输入图和校验参数一致，每次指定新的输出目录。先加 `--pipeline-streams 1 --runtime-source-sha256 HEX64`，再改为 2 流。HEX64 填写编译用源码清单的 SHA-256 小写值。程序通过 `/proc/self/exe` 计算自身摘要。
+
+测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和 ROI 掩码恢复，排除文件读写及可视化。E26 跳过 NMS，阈值字段以 -1 标记。
