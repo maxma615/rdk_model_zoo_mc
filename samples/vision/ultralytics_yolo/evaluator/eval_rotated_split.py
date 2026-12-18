@@ -43,7 +43,10 @@ def pairs(root, dataset):
     return items
 
 
-def ground_truth(data, width, height, classes):
+def ground_truth(data, width, height, classes, *, dota=False):
+    # DOTA-v1 val includes edge polygons up to 1.00264. Retain their geometry
+    # within the 1% annotation tolerance used by Ultralytics verify_image_label.
+    tolerance = 0.01 if dota else 0.0
     rows = []
     for line in data.decode().splitlines():
         if not line.strip():
@@ -53,7 +56,7 @@ def ground_truth(data, width, height, classes):
         if not 0 <= cid < classes or len(coords) < 6 or len(coords) % 2:
             raise ValueError("Invalid polygon class or coordinate count")
         poly = np.array(coords, dtype=np.float32).reshape(-1, 2)
-        if not np.isfinite(poly).all() or np.any(poly < 0) or np.any(poly > 1):
+        if not np.isfinite(poly).all() or np.any(poly < -tolerance) or np.any(poly > 1 + tolerance):
             raise ValueError("Expected normalized polygon coordinates")
         poly *= (width, height)
         (x, y), (w, h), degrees = cv2.minAreaRect(poly)
@@ -110,7 +113,7 @@ def capture(args):
             if frame is None:
                 raise ValueError(name)
             height, width = frame.shape[:2]
-            truth = ground_truth(data, width, height, classes)
+            truth = ground_truth(data, width, height, classes, dota=args.dataset == "dota")
             predictions = sorted(predict(frame), key=lambda row: -row["score"])[:300]
             rows = [[p["id"], p["score"], *p["rrect"]] for p in predictions]
             stream.write(json.dumps(dict(image=name, truth=truth, predictions=rows), allow_nan=False) + "\n")

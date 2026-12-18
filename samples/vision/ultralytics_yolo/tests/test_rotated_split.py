@@ -23,6 +23,15 @@ class RotatedSplitTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rotated.ground_truth(data, 200, 100, 1)
 
+    def test_dota_edge_polygons(self):
+        data = b"1 1.00264 0.5 1.00264 0.7 0.8 0.7 0.8 0.5"
+        row, = rotated.ground_truth(data, 1000, 1000, 15, dota=True)
+        self.assertAlmostEqual(row[1], 901.32, places=3)
+        with self.assertRaises(ValueError):
+            rotated.ground_truth(data, 1000, 1000, 15)
+        with self.assertRaises(ValueError):
+            rotated.ground_truth(data.replace(b"1.00264", b"1.02"), 1000, 1000, 15, dota=True)
+
     def test_incomplete_capture(self):
         with tempfile.TemporaryDirectory() as tmp:
             for key in ("dota", "scene-text"):
