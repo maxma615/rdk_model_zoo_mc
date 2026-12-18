@@ -378,11 +378,11 @@ inline bool write_benchmark_json(const std::string& path,
                  ? "  \"detections_per_frame\": " +
                        std::to_string(outputs_per_frame) + ",\n"
                  : "")
-         << (meta.output_kind == "topk_predictions"
+         << (meta.output_kind == "topk_predictions" || meta.output_kind == "ctc_text"
                  ? ""
                  : "  \"score_threshold\": " +
                        std::to_string(meta.score_threshold) + ",\n")
-         << (meta.output_kind == "topk_predictions"
+         << (meta.output_kind == "topk_predictions" || meta.output_kind == "ctc_text"
                  ? ""
                  : "  \"nms_threshold\": " +
                        std::to_string(meta.nms_threshold) + ",\n")
