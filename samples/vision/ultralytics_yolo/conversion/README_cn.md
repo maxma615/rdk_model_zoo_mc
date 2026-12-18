@@ -774,3 +774,13 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+YOLO26-ReID-Market 使用独立的 [ReID 源码提交](https://github.com/ultralytics/ultralytics/tree/d8ef38435ecd579995fd7ffb42a81a8e140b4713)。
+导出器核验训练数据和输入尺寸，对照 PyTorch 验证归一化特征，再用浮点 ONNX
+检验主机侧 L2 归一化。Model Zoo 浮点和板端均将裁剪图拉伸到 448 方形。
+Market 专用权重与 MSMT17 权重分开记录。
+
+```bash
+PYTHONPATH="$YOLO26_REID_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_market.py \
+  --weights yolo26n-reid-market.pt --reference yolo26n-reid-market.onnx --output yolo26n-reid-market.bpu.onnx
+```
