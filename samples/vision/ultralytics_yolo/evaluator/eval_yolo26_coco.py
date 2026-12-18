@@ -54,7 +54,7 @@ def float_predictor(model, size=SIZE, strides=PYRAMIDS["p5"]):
     return predict
 
 
-def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, v5_p6=False, capture_only=False, ltrb_pyramid="p5"):
+def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, v5_p6=False, capture_only=False, v3=None, ltrb_pyramid="p5"):
     if decoder and ltrb_pyramid != "p5":
         raise ValueError("RT-DETR cannot use an LTRB pyramid")
     strides = PYRAMIDS[ltrb_pyramid]
@@ -67,11 +67,11 @@ def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, v5_p6=False
     images = sorted(truth.getImgIds())
     if len(images) != 5000 or len(categories) != 80:
         raise ValueError("Expected all 5000 COCO val2017 images and 80 classes")
-    if v5_s or v5_p6:
+    if v5_s or v5_p6 or v3:
         if decoder is not None:
-            raise ValueError("A YOLOv5 graph cannot use an RT-DETR decoder")
+            raise ValueError("An anchor-based graph cannot use an RT-DETR decoder")
         from samples.vision.yolov5.evaluator.v7_predictor import predictor
-        predict = predictor(model, backend, SCORE, NMS, p6=v5_p6)
+        predict = predictor(model, backend, SCORE, NMS, p6=v5_p6, v3=v3)
     elif decoder is not None:
         from samples.vision.ultralytics_yolo.runtime.python.rtdetr import predictor
         predict = predictor(model, decoder, backend, SCORE)
@@ -111,8 +111,11 @@ def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, v5_p6=False
                    annotation_sha256=hashlib.sha256(annotation.read_bytes()).hexdigest(),
                    model_sha256=file_digest(model), backend=backend,
                    score_threshold=SCORE, nms_threshold=NMS)
-    if v5_s or v5_p6:
+    if v5_s or v5_p6 or v3:
         receipt.update(head="yolov5-v7-raw-f32", resize="stretch-nearest", max_det=100, classwise=True)
+    if v3:
+        receipt.update(head="yolov3-v7-raw-f32", variant=v3, input_side=640,
+                       strides=[16, 32] if v3 == "tiny" else [8, 16, 32])
     if ltrb_pyramid != "p5":
         receipt.update(input_side=size[0], strides=list(strides), head="ltrb-" + ltrb_pyramid)
     if v5_p6:
@@ -185,9 +188,10 @@ if __name__ == "__main__":
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--rtdetr-decoder", type=Path, help="RT-DETR decoder ONNX paired with --model encoder")
     heads = parser.add_mutually_exclusive_group()
+    heads.add_argument("--v3", choices=("base", "spp", "tiny"), help="YOLOv3 v7 raw heads")
     heads.add_argument("--ltrb-pyramid", choices=PYRAMIDS, default="p5")
     heads.add_argument("--v5-p6", action="store_true", help="YOLOv5 v7 P6 raw F32 at 1280")
     heads.add_argument("--v5-s", action="store_true", help="YOLOv5 v7 S-series raw-F32 class-wise NMS")
     args = parser.parse_args()
     evaluate(args.model, args.root, args.backend, args.output_dir, args.rtdetr_decoder, v5_s=args.v5_s, v5_p6=args.v5_p6,
-             capture_only=args.capture_only, ltrb_pyramid=args.ltrb_pyramid)
+             capture_only=args.capture_only, v3=args.v3, ltrb_pyramid=args.ltrb_pyramid)
