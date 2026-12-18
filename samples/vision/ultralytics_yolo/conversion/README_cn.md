@@ -855,3 +855,14 @@ X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征
 
 [导出示例](README.md#yolo11n-grayscale)。X5 使用 opset 11，S 系列使用 opset 17。
 模型在原始单通道卷积前以 0.299、0.587、0.114 对 RGB 做固定加权。浮点参考在缩放后采用相同的灰度计算，不进行 8 位取整。校准使用彩色图片，后处理按六输出 LTRB 检测执行。
+
+### YOLOv8x-Pose-P6
+
+从仓库根目录运行。使用官方 v8.4.0 资产中的 yolov8x-pose-p6.pt。导出脚本检查权重摘要，对比原始预测与 12 个裸输出的解码结果，再校验 ONNX 的各个输出。X5 使用 opset 11，S100、S100P 和 S600 使用 17，分别指定新目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_pose_p6 --weights yolov8x-pose-p6.pt --image test.jpg --opset 11 --output p6-11
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx --model p6-11/yolov8x-pose-p6.bpu.onnx --root coco --output p6-float
+```
+
+校准与评测使用 1280×1280 等比缩放，填充值 127。验证集需要 val2017 和 annotations/person_keypoints_val2017.json。板端替换 backend、模型路径和输出目录。C++ 使用 `--task pose --score-thres 0.001 --nms-thres 0.7`，第 4 个尺度步长为 64。每张图按 COCO 关键点评测规则保留得分最高的 20 人。

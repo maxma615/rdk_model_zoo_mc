@@ -924,3 +924,14 @@ A fixed RGB projection (0.299, 0.587, 0.114) produces floating-point luminance
 before the original single-channel convolution. The reference uses the same
 projection after RGB resizing, without rounding to an 8-bit gray image. Supply
 standard color calibration images and use the six direct LTRB detection outputs.
+
+### YOLOv8x-Pose-P6
+
+Run from the repository root with yolov8x-pose-p6.pt from the official v8.4.0 assets. The exporter verifies the checkpoint digest, compares decoded predictions from the twelve raw outputs with the original model and checks each ONNX output. Use opset 11 on X5 and 17 on S100, S100P and S600, with separate output directories.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_pose_p6 --weights yolov8x-pose-p6.pt --image test.jpg --opset 11 --output p6-11
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx --model p6-11/yolov8x-pose-p6.bpu.onnx --root coco --output p6-float
+```
+
+Use 1280×1280 letterboxing with padding 127 for calibration and evaluation. Provide val2017 and annotations/person_keypoints_val2017.json. On the board change the backend, model path and output directory. Use `--task pose --score-thres 0.001 --nms-thres 0.7` for C++. The fourth scale uses stride 64. COCO keypoint evaluation keeps the 20 highest-scoring people per image.
