@@ -679,7 +679,8 @@ struct SdkRunner::Impl {
 SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
     : impl_(std::make_unique<Impl>()) {
   impl_->family = model_protocol(spec);
-  impl_->full_range = spec.variant == "11s-native-20261102";
+  impl_->full_range = spec.variant == "11s-native-20261102" ||
+                      (spec.target == "x5" && impl_->family == Protocol::E26);
   if (!preflight)
     throw std::invalid_argument(
         "Provide board/artifact preflight before SDK use");

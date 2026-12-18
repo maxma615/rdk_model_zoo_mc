@@ -100,7 +100,7 @@ def validate_selection(selection):
     current = resolve_selection(
         selection.target,
         variant=selection.variant,
-        asset_id=selection.asset.reference,
+        asset_id=selection.source_asset_id,
         model_path=selection.model_path,
         local_float_sha256=selection.local_float_sha256,
     )
@@ -118,7 +118,7 @@ def runtime_selection(selection):
         contract=contract,
         input_shape=(640, 640),
         family="yoloe",
-        artifact_id=selection.asset.reference,
+        artifact_id=selection.source_asset_id,
     )
 
 def build_runner(selection, *, runtime_loader=None):
@@ -394,7 +394,8 @@ class YOLOE:
         else:
             pixels, context = resize_with_transform(image, (640, 640), self.cfg.resize_type)
         convert = (bgr_to_regular_nv12_planes
-                   if self.selection.variant == "11s-native-20261102"
+                   if (self.selection.variant == "11s-native-20261102" or
+                       (self.selection.target == "x5" and self.selection.variant.startswith("26")))
                    else bgr_to_nv12_planes)
         y, uv = convert(pixels)
         return Prepared(self.runner.prepare_input(y, uv), context)
