@@ -1996,3 +1996,14 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score re
 各角色（例如 cls_8）到实际张量名的对应关系。将 records.jsonl 和 capture.json
 传到评分主机。比较时核对数据 SHA256 和后处理规则。采集文件含标注，
 随授权数据集保管，不进入网页目录。
+
+## FastSAM
+
+FastSAM-s 使用 640×640 输入，每条边 16 档。FastSAM-x 使用 1024×1024 输入，每条边 26 档。导出器把 DFL 放进计算图，保存前与 PyTorch 对照检测框、置信度、掩码系数和原型。X5 选择 opset 11，S 系列选择 17。
+
+全量评测使用 COCO val2017 全部 5,000 张图，按类别无关的掩码提议计算 AP 和 AR100，设置 useCats=0、置信度 0.25、NMS IoU 0.70。评测范围截止到提示筛选之前。输出目录必须为新路径。板端改用编译产物，backend 选择 x5、s100、s100p 或 s600。若张量被重命名，使用 --roles 提供对应关系。
+
+```bash
+python samples/vision/ultralytics_yolo/conversion/export_fastsam.py --weights FastSAM-s.pt --opset 17 --output FastSAM-s.bpu.onnx
+python -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam --model FastSAM-s.bpu.onnx --backend onnx --size 640 --root "$COCO" --output runs/fastsam-s-float
+```
