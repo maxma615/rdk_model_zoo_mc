@@ -909,6 +909,9 @@ python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKP
 
 Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized embeddings, six NHWC outputs and parity with the original PyTorch coordinates and scores on a seeded input and a real image. The rewritten PyTorch graph checks all boxes strictly. For ONNX, the strict check covers boxes reaching 0.001 on either side and all class scores. Background boxes must remain within half a pixel. Record the printed text digest. Evaluate with `evaluator/eval_yolo26_coco.py` from the repository using the same six-output contract, 640-square letterboxing, classwise NMS and the complete COCO validation split. The graph check alone gives no dataset accuracy or board performance.
 
+Use `--disable-mkldnn` for l-worldv2 and x-world to reproduce the CPU comparison with unchanged tolerances.
+For `yolov8x-worldv2.pt`, pass `--disable-mkldnn --skip-fuse` together. This keeps the PyTorch reference in evaluation mode with its original convolution and batch normalization layers. ONNX export may still fold constants. Use the same score and coordinate tolerances.
+
 ### YOLO11n grayscale
 
 Run from the repository root with the Ultralytics grayscale checkpoint. Select

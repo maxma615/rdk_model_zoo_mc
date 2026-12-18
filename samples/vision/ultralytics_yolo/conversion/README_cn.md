@@ -851,6 +851,9 @@ python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKP
 
 X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征归一化和六路 NHWC 输出，并用固定随机输入和真实图片对照 PyTorch 的框坐标和分类分数。改写后的 PyTorch 严格检查全部框。ONNX 严格检查任一侧达到 0.001 的框及所有分数，其余背景框最大偏移须在半像素内。请保留日志里的文本特征摘要。全量精度复用 `evaluator/eval_yolo26_coco.py` 的六路输出协议，按 640 方形等比补边、分类别 NMS 评测 COCO 完整验证集。导出对照结果不能作为全量精度或板端性能。
 
+对 l-worldv2 和 x-world 复核时使用 `--disable-mkldnn`，误差门限保持不变。
+对 `yolov8x-worldv2.pt` 同时使用 `--disable-mkldnn --skip-fuse`。PyTorch 参考模型保持评估模式并保留原始卷积和批归一化层。ONNX 导出仍可折叠常量，分类分数与检测框坐标的误差门限保持不变。
+
 ### YOLO11n 灰度检测
 
 [导出示例](README.md#yolo11n-grayscale)。X5 使用 opset 11，S 系列使用 opset 17。
