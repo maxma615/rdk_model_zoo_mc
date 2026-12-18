@@ -311,3 +311,17 @@ DNN/UCP SDK 头文件和库构建。如果模型绑定拒绝了某个制品，�
 ```bash
 ./build/ultralytics_yolo_cpp --task semseg "$MODEL" "$IMAGE" semantic_ids.png
 ```
+
+### 双目 S3D 原始输出核验
+
+在板端指定对应的 `YOLO_TARGET`。以下命令按左图、右图的顺序接收一对已校正的 KITTI 图像，按模型张量名绑定输入。X5 模型可能先声明 `right_img`。
+
+```bash
+cmake -S . -B build-stereo -DYOLO_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-stereo --target stereo_capture -j1
+build-stereo/stereo_capture model.bin left.jpg right.jpg pair.f32
+```
+
+输出文件采用连续 float32，形状为 `[1, 84, 9828]`。可以使用 `numpy.fromfile("pair.f32", dtype=numpy.float32).reshape(1, 84, 9828)` 与 Python 的 `StereoOutput.predict` 核对。此工具用于检查前处理、左右图顺序和原始预测。KITTI 3D 解码与计分还需相机标定、匹配的深度采样值和验证集标注。
+
+X5 的连续内存池有限。建议先完成 C++ 采集并退出进程，再加载 Python 模型做比对，避免两个运行时同时占用模型缓冲区。

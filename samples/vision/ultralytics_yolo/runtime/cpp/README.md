@@ -339,3 +339,17 @@ Pass a 640×640 NV12 model with one FP32 logits output (19 Cityscapes or 150 ADE
 ```bash
 ./build/ultralytics_yolo_cpp --task semseg "$MODEL" "$IMAGE" semantic_ids.png
 ```
+
+### Raw stereo S3D parity check
+
+Set `YOLO_TARGET` for the board. Provide rectified KITTI images in left, right order. Binding follows tensor names even if the X5 model declares `right_img` first.
+
+```bash
+cmake -S . -B build-stereo -DYOLO_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-stereo --target stereo_capture -j1
+build-stereo/stereo_capture model.bin left.jpg right.jpg pair.f32
+```
+
+Read the contiguous float32 predictions with `numpy.fromfile("pair.f32", dtype=numpy.float32).reshape(1, 84, 9828)` and compare them with Python's `StereoOutput.predict`. This tool checks preprocessing, camera order and raw predictions. KITTI 3D decoding and scoring additionally require camera calibration, matching depth bins and validation labels.
+
+On X5, finish the C++ capture and exit before loading the Python model. Concurrent model instances can exhaust the contiguous memory pool.
