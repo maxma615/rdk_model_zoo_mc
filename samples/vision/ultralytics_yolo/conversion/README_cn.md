@@ -193,6 +193,9 @@ YOLO26 的 cls/seg/pose/obb 导出器不支持 `--require-local`；请在运行�
 双目 3D 检测需要独立环境，使用 [S3D 源码版本](https://github.com/ultralytics/ultralytics/tree/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6)，
 将 `YOLO26_S3D_SOURCE` 指向该检出目录。导出时复用整数偏移的相关性结果，避免散点写入。
 KITTI Chen 图需要左、右两路 RGB 输入，形状均为 [1, 3, 384, 1248]，不能使用单图转换入口。
+输出形状为 [1, 84, 9828]，在上游 81 个通道后追加 1 个 lr_logvar 和
+2 个 proj_offset 通道。解码 64 个深度分箱时使用 ONNX 元数据中随权重保存的
+s3d_log_depth_grid。
 
 ```bash
 PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_s3d_bpu.py \

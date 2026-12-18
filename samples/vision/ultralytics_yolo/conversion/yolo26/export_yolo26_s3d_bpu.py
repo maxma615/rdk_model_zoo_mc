@@ -58,6 +58,16 @@ def cost_volume(module, pair):
     return torch.cat((F.avg_pool2d(disparity, kernel), features), dim=1)
 
 
+AUX_FIELDS = ("lr_distance", "dimensions", "orientation", "depth_bins", "lr_logvar", "proj_offset")
+
+
+def full_head(module, features):
+    """Preserve the upstream 81 channels, then append uncertainty and projected center."""
+    predictions = module.forward_head(features, **module.one2many)
+    detection = module._inference(predictions)
+    return torch.cat([detection, *(predictions[key] for key in AUX_FIELDS)], dim=1)
+
+
 def export(source, output):
     """Keep the original ONNX export intact. Target the KITTI Chen geometry."""
     if output.resolve() == source.resolve():
@@ -70,6 +80,11 @@ def export(source, output):
         if yolo.task != "s3d" or len(volumes) != 1:
             raise ValueError("Expected a YOLO26-S3D stereo checkpoint")
         volumes[0].forward = MethodType(cost_volume, volumes[0])
+        head = yolo.model.model[-1]
+        grid = head.depth_dfl.bin_values.detach().cpu().float().tolist()
+        if len(grid) != 64 or not all(a < b for a, b in zip(grid, grid[1:])):
+            raise ValueError("Expected 64 ordered log-depth bins")
+        head.forward = MethodType(full_head, head)
         path = Path(yolo.export(format="onnx", opset=17, imgsz=[384, 1248], device="cpu", simplify=True))
         model = onnx.load(path)
         onnx.checker.check_model(model)
@@ -78,6 +93,12 @@ def export(source, output):
             raise ValueError(f"Unexpected stereo signature {inputs}")
         if any(node.op_type == "ScatterND" for node in model.graph.node):
             raise ValueError("Export retained scatter updates")
+        if len(model.graph.output) != 1 or [
+            d.dim_value for d in model.graph.output[0].type.tensor_type.shape.dim
+        ] != [1, 84, 9828]:
+            raise ValueError("Expected 84 channels including lr_logvar and proj_offset")
+        model.metadata_props.add(key="s3d_log_depth_grid", value=str(grid))
+        onnx.save(model, path)
         path.replace(output)
 
 

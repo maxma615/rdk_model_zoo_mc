@@ -208,6 +208,9 @@ in a separate environment. Set `YOLO26_S3D_SOURCE` to that checkout. The adapter
 shares integer correlations across fractional offsets and avoids scatter updates.
 The KITTI Chen graph requires two RGB tensors in left, right order, each
 [1, 3, 384, 1248]. Do not use the single-image mapper for this graph.
+The [1, 84, 9828] output extends the 81 upstream channels with one
+lr_logvar and two proj_offset channels. Use the checkpoint-specific
+s3d_log_depth_grid from ONNX metadata for the 64 depth logits.
 
 ```bash
 PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_s3d_bpu.py \
