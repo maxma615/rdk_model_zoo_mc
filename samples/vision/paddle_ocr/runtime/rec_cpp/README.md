@@ -23,3 +23,9 @@ and the executable SHA256. File I/O and dictionary loading are excluded.
 
 Set REC_HOST_ONLY=ON in CMake to test preprocessing and decoding on a host
 with OpenCV. This test does not validate an accelerator artifact.
+
+For PP-OCRv5 Mobile, pass `--v5=path/to/characters.txt` as the third argument.
+Use the dictionary from the same verified export, preserving duplicate entries.
+For PP-LCNet x0.25 pass `--orientation` in place of a dictionary. This mode
+resizes to 160 × 80 and uses RGB channel normalization. It returns 0 or 180 degrees.
+The optional stream count, JSON and digest arguments are unchanged.
