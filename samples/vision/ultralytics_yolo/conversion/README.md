@@ -908,3 +908,19 @@ python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKP
 ```
 
 Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized embeddings, six NHWC outputs and parity with the original PyTorch coordinates and scores on a seeded input and a real image. The rewritten PyTorch graph checks all boxes strictly. For ONNX, the strict check covers boxes reaching 0.001 on either side and all class scores. Background boxes must remain within half a pixel. Record the printed text digest. Evaluate with `evaluator/eval_yolo26_coco.py` from the repository using the same six-output contract, 640-square letterboxing, classwise NMS and the complete COCO validation split. The graph check alone gives no dataset accuracy or board performance.
+
+### YOLO11n grayscale
+
+Run from the repository root with the Ultralytics grayscale checkpoint. Select
+opset 11 for X5 and 17 for the S boards. Use a new destination for each graph.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_grayscale \
+  --weights yolo11n-grayscale.pt --annotation coco/annotations/instances_val2017.json \
+  --test-image coco/val2017/000000000139.jpg --opset 11 --output yolo11n-grayscale-11.onnx
+```
+
+A fixed RGB projection (0.299, 0.587, 0.114) produces floating-point luminance
+before the original single-channel convolution. The reference uses the same
+projection after RGB resizing, without rounding to an 8-bit gray image. Supply
+standard color calibration images and use the six direct LTRB detection outputs.
