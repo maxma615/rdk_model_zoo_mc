@@ -351,7 +351,7 @@ cv::Mat expected_binary_mask() {
 }
 
 void run_segment(int classes) {
-  const int label = classes == 1 ? 0 : 5;
+  const int label = classes == 365 ? 364 : classes == 1 ? 0 : 5;
   install_input(640, 640);
   install_stride_outputs(classes, 32, true);
   const int base = infer_calls.load();
@@ -790,6 +790,7 @@ int main() {
     run_detect_pyramid(true, false, true);
     run_segment(80);
     run_segment(1);
+    run_segment(365);
     run_pose();
     run_classify();
     run_semantic(true);

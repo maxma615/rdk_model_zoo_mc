@@ -434,8 +434,8 @@ inline TaskHeadPlan bind_v7_segmentation(const std::vector<OutputShape>& shapes)
 
 inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
                                     int h, int w, bool segment, int classes = 80) {
-  if (segment && classes != 1 && classes != 80)
-    throw std::invalid_argument("Segment requires one proposal class or 80 COCO classes");
+  if (segment && classes != 1 && classes != 80 && classes != 365)
+    throw std::invalid_argument("Segment requires 1, 80 or 365 classes");
   const bool p6 = !segment && shapes.size() == 12;
   const size_t expected = segment ? 10 : (p6 ? 12 : 9);
   if (h <= 0 || h != w || h % (p6 ? 64 : 32) || shapes.size() != expected)

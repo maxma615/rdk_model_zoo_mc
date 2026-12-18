@@ -283,7 +283,7 @@ void print_usage(const char* program) {
       << "  --score-thres VALUE  Score threshold (default: 0.25)\n"
       << "  --nms-thres VALUE    NMS IoU threshold (default: 0.7 detect,\n"
       << "                       0.45 segment/pose, 0.2 obb)\n"
-      << "  --classes N          OBB classes (15) or segment classes (80, FastSAM: 1)\n"
+      << "  --classes N          OBB classes (15) or segment classes (80, 365, FastSAM: 1)\n"
       << "  --angle-sign VALUE   OBB angle convention (default: 1)\n"
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
@@ -545,7 +545,9 @@ void report_segment(const Options& options,
   cv::Mat mask_overlay = cv::Mat::zeros(input_h, input_w, CV_8UC3);
 
   for (const YoloSegment::Detection& det : run.result.detections) {
-    const std::string name = options.classes == 1 ? "object" : kCocoNames[det.class_id];
+    const std::string name = options.classes == 365
+        ? "Objects365 #" + std::to_string(det.class_id)
+        : options.classes == 1 ? "object" : kCocoNames.at(det.class_id);
     std::cout << "[INFO] Detection: " << name
               << ", score=" << std::fixed << std::setprecision(3) << det.score
               << std::endl;
@@ -855,6 +857,7 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
       options.classes == 1 ? "native_cpp_fastsam_ltrb" :
+      options.classes == 365 ? "native_cpp_objv1_seg_one2one" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_seg_ltrb"
                                 : "native_cpp_yolo_seg_dfl",
       "instance_masks", "in_memory_bgr_to_instance_masks",
