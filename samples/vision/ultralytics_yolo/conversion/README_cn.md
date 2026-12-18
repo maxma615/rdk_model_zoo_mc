@@ -828,3 +828,14 @@ python3 samples/vision/ultralytics_yolo/conversion/mapper_stereo.py \
 
 X5 使用 opset 11 版本。请指定新工作目录，保留 config.yaml、pairs.json、
 校准张量及编译日志。仅检查配对和配置时可用 `--prepare-only`。
+
+### RT-DETR-L 和 RT-DETR-X 分段导出
+
+在仓库根目录运行。将权重文件名和输出目录中的 `l` 换成 `x` 即可导出大模型。X5 编码器使用 opset 11，S 系列使用 17。CPU 解码器固定为 opset 17，需要 ONNX Runtime。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_rtdetr --weights rtdetr-l.pt --encoder-opset 11 --output rt11-l
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /data/coco --model rt11-l/encoder.onnx --rtdetr-decoder rt11-l/decoder.onnx --output-dir rt11-l-fp32
+```
+
+仅量化编码器，使用 640×640 直接缩放与线性插值。导出时校验 P3、P4、P5 和完整查询，保留同次导出的两个文件及 sha256.json。端到端测速应包含 CPU 解码。导出校验不代表板端编译或推理通过。

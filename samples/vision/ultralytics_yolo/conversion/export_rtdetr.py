@@ -52,7 +52,7 @@ def session(path):
 
 
 @torch.no_grad()
-def export(weights, output):
+def export(weights, output, encoder_opset=17):
     if not weights.is_file() or output.exists():
         raise ValueError("Expected local weights and a new output directory")
     torch.backends.mha.set_fastpath_enabled(False)
@@ -71,7 +71,7 @@ def export(weights, output):
     torch.testing.assert_close(scores[:, :, :4], raw[0].squeeze(0))
     with TemporaryDirectory(dir=output.parent) as tmp:
         root = Path(tmp)
-        torch.onnx.export(encoder, image, str(root / "encoder.onnx"), opset_version=17,
+        torch.onnx.export(encoder, image, str(root / "encoder.onnx"), opset_version=encoder_opset,
                           input_names=["images"], output_names=features, dynamo=False)
         torch.onnx.export(decoder, maps, str(root / "decoder.onnx"), opset_version=17,
                           input_names=features, output_names=["queries"], dynamo=False)
@@ -101,5 +101,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--weights", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--encoder-opset", type=int, choices=(11, 17), default=17,
+                        help="Encoder ONNX opset for the target compiler. The CPU decoder uses opset 17.")
     args = parser.parse_args()
-    export(args.weights, args.output)
+    export(args.weights, args.output, args.encoder_opset)

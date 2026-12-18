@@ -886,3 +886,14 @@ python3 samples/vision/ultralytics_yolo/conversion/mapper_stereo.py \
 Specify a new workspace. Use the opset 11 graph for X5. The workspace
 retains config.yaml, pairs.json, calibration tensors and compiler logs.
 Use `--prepare-only` to inspect paired data without invoking the compiler.
+
+### Split export for RT-DETR-L and RT-DETR-X
+
+Run from the repository root. Replace `l` with `x` in the weight and output names for RT-DETR-X. Use encoder opset 11 for X5 and 17 for the S series. The CPU decoder runs in ONNX Runtime with opset 17.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_rtdetr --weights rtdetr-l.pt --encoder-opset 11 --output rt11-l
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /data/coco --model rt11-l/encoder.onnx --rtdetr-decoder rt11-l/decoder.onnx --output-dir rt11-l-fp32
+```
+
+Quantize only the encoder with linear stretch resizing to 640×640. Export checks P3, P4, P5 and complete queries. Keep both graphs and sha256.json together. Include CPU decoding in end-to-end benchmarks. Board compilation and inference need separate validation.
