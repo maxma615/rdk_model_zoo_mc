@@ -1997,6 +1997,19 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score re
 传到评分主机。比较时核对数据 SHA256 和后处理规则。采集文件含标注，
 随授权数据集保管，不进入网页目录。
 
+### 场景文字检测补充指标 Hmean
+
+在评测主机上对每份完整采集结果运行以下命令。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
+```
+
+此项本地诊断沿用采集时保存的最小外接旋转矩形。每张图中，按置信度从高到低处理分数至少为 0.50 的预测框。
+每个预测框最多匹配一个尚未使用的标注框，选择旋转矩形多边形 IoU 最大且至少为 0.50 的候选。
+全量 Hmean 等于匹配数的两倍除以预测框总数与标注框总数之和，同时分别报告 COCO-Text 和 HierText 的结果。
+目录继续使用标准 ProbIoU AP。该矩形指标不宜与官方多边形或文字识别评测直接比较。
+
 ## FastSAM
 
 FastSAM-s 使用 640×640 输入，每条边 16 档。FastSAM-x 使用 1024×1024 输入，每条边 26 档。导出器把 DFL 放进计算图，保存前与 PyTorch 对照检测框、置信度、掩码系数和原型。X5 选择 opset 11，S 系列选择 17。
