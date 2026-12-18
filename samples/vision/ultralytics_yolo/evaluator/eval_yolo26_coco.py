@@ -4,10 +4,14 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from samples.vision.ultralytics_yolo.runtime.python.backend import LTRBDetectionContract
 from samples.vision.ultralytics_yolo.runtime.python.detect import (

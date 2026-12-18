@@ -9,14 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
-import onnxruntime as ort
-import torch
-import yaml
-from ultralytics.models.yolo.s3d.val import Stereo3DDetValidator
-from ultralytics.utils import ROOT
 
 
 def unpack(raw, grid):
+    import torch
+
     if raw.shape != (1, 84, 9828) or not np.isfinite(raw).all():
         raise ValueError("Expected finite full stereo predictions [1,84,9828]")
     if grid.shape != (64,) or not torch.isfinite(grid).all() or not torch.all(grid[1:] > grid[:-1]):
@@ -29,6 +26,12 @@ def unpack(raw, grid):
 
 
 def evaluate(model, root, output, split):
+    import onnxruntime as ort
+    import torch
+    import yaml
+    from ultralytics.models.yolo.s3d.val import Stereo3DDetValidator
+    from ultralytics.utils import ROOT
+
     config = ROOT / "cfg/datasets/kitti-stereo-chen.yaml"
     data = yaml.safe_load(config.read_text())
     data["val"] = dict(type="kitti_stereo", split=split, root=str(root.resolve()))
