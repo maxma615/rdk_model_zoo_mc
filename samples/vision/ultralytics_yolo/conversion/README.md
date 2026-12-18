@@ -904,7 +904,7 @@ Use the official YOLOv8-World or Worldv2 checkpoint with its embedded COCO-80 te
 
 ```bash
 python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKPOINT_SHA256" \
-  --annotation "$COCO/annotations/instances_val2017.json" --opset 11 --output worldv2-s.onnx
+  --annotation "$COCO/annotations/instances_val2017.json" --test-image bus.jpg --opset 11 --output worldv2-s.onnx
 ```
 
-Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized embeddings, six NHWC outputs and parity with the original PyTorch coordinates and scores on a seeded input. Record the printed text digest. Evaluate with `evaluator/eval_yolo26_coco.py` from the repository using the same six-output contract, 640-square letterboxing, classwise NMS and the complete COCO validation split. The graph check alone gives no dataset accuracy or board performance.
+Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized embeddings, six NHWC outputs and parity with the original PyTorch coordinates and scores on a seeded input and a real image. The rewritten PyTorch graph checks all boxes strictly. For ONNX, the strict check covers boxes reaching 0.001 on either side and all class scores. Background boxes must remain within half a pixel. Record the printed text digest. Evaluate with `evaluator/eval_yolo26_coco.py` from the repository using the same six-output contract, 640-square letterboxing, classwise NMS and the complete COCO validation split. The graph check alone gives no dataset accuracy or board performance.

@@ -31,3 +31,23 @@ class WorldExportTest(unittest.TestCase):
         for side in (20, 40, 80):
             x = torch.randn(1, 3, side, side)
             torch.testing.assert_close(pool_windows(pool, x), pool(x), rtol=0, atol=0)
+
+    def test_score_gate_and_background_bound(self):
+        import torch
+        from samples.vision.ultralytics_yolo.conversion.export_world import check_predictions
+        ref = torch.zeros(1, 84, 2)
+        ref[0, 4, 0] = .00099
+        active = ref[:, 4:].clone()
+        active[0, 0, 0] = .00101
+        boxes = torch.zeros(1, 4, 2)
+        boxes[0, 0, 0] = .2
+        check_predictions(boxes, ref[:, 4:], ref, strict=False)
+        with self.assertRaises(AssertionError):
+            check_predictions(boxes, ref[:, 4:], ref, strict=True)
+        with self.assertRaises(AssertionError):
+            check_predictions(boxes, active, ref, strict=False)
+        with self.assertRaises(AssertionError):
+            check_predictions(boxes, ref[:, 4:], torch.cat((ref[:, :4], active), 1), strict=False)
+        boxes[0, 0, 0] = .51
+        with self.assertRaises(ValueError):
+            check_predictions(boxes, ref[:, 4:], ref, strict=False)

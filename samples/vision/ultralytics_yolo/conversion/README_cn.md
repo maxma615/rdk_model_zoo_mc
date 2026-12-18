@@ -846,7 +846,7 @@ python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /dat
 
 ```bash
 python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKPOINT_SHA256" \
-  --annotation "$COCO/annotations/instances_val2017.json" --opset 11 --output worldv2-s.onnx
+  --annotation "$COCO/annotations/instances_val2017.json" --test-image bus.jpg --opset 11 --output worldv2-s.onnx
 ```
 
-X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征归一化和六路 NHWC 输出，并用固定随机输入对照 PyTorch 的框坐标和分类分数。请保留日志里的文本特征摘要。全量精度复用 `evaluator/eval_yolo26_coco.py` 的六路输出协议，按 640 方形等比补边、分类别 NMS 评测 COCO 完整验证集。导出对照结果不能作为全量精度或板端性能。
+X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征归一化和六路 NHWC 输出，并用固定随机输入和真实图片对照 PyTorch 的框坐标和分类分数。改写后的 PyTorch 严格检查全部框。ONNX 严格检查任一侧达到 0.001 的框及所有分数，其余背景框最大偏移须在半像素内。请保留日志里的文本特征摘要。全量精度复用 `evaluator/eval_yolo26_coco.py` 的六路输出协议，按 640 方形等比补边、分类别 NMS 评测 COCO 完整验证集。导出对照结果不能作为全量精度或板端性能。

@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from types import MethodType
 from unittest.mock import patch
 
+import cv2
 import numpy as np
 import onnxruntime as ort
 import torch
@@ -58,8 +59,24 @@ def raw_heads(head, features, text):
     return tuple(outputs)
 
 
-def verify(session, image, reference, strides):
-    raw = session.run(None, {"images": image.numpy()})
+def check_predictions(xywh, scores, reference, *, strict):
+    # All scores matter. Include every location accepted on either side of
+    # the evaluator threshold so a threshold crossing cannot hide a bad box.
+    torch.testing.assert_close(scores, reference[:, 4:], atol=1e-4, rtol=1e-4)
+    active = torch.maximum(scores, reference[:, 4:]).amax(1, keepdim=True) >= .001
+    selected = active.expand_as(xywh)
+    delta = (xywh - reference[:, :4]).abs()
+    print("all_box_max_px", delta.max().item(), "active_locations", int(active.sum()),
+          "active_box_max_px", delta[selected].max().item() if selected.any() else None,
+          "score_max_abs", (scores - reference[:, 4:]).abs().max().item())
+    torch.testing.assert_close(xywh[selected], reference[:, :4][selected], atol=.03, rtol=1e-4)
+    if strict:
+        torch.testing.assert_close(xywh, reference[:, :4], atol=.03, rtol=1e-4)
+    elif delta.max() > .5:
+        raise ValueError("World background coordinate drift exceeds half a pixel")
+
+
+def verify(raw, reference, strides, *, strict=False):
     if len(raw) != 6:
         raise ValueError("Expected six World outputs")
     for i, t in enumerate(raw):
@@ -70,14 +87,11 @@ def verify(session, image, reference, strides):
     anchors, scales = make_anchors(levels[::2], strides, 0.5)
     scores, boxes = [torch.cat([t.flatten(2) for t in levels[i::2]], 2) for i in range(2)]
     xywh = dist2bbox(boxes, anchors.T, xywh=True, dim=1) * scales.T
-    for key, actual, ref, tol in (("xywh", xywh, reference[:, :4], .03),
-                                  ("scores", scores.sigmoid(), reference[:, 4:], 1e-4)):
-        torch.testing.assert_close(actual, ref, atol=tol, rtol=1e-4)
-        print(f"{key} max_abs={(actual - ref).abs().max().item():.8g}")
+    check_predictions(xywh, scores.sigmoid(), reference, strict=strict)
 
 
 @torch.no_grad()
-def convert(weights, output, opset, annotation, sha256):
+def convert(weights, output, opset, annotation, sha256, test_image):
     if output.exists() or not weights.is_file() or weights.suffix != ".pt":
         raise ValueError("Provide local .pt weights and a new output path")
     if hashlib.sha256(weights.read_bytes()).hexdigest() != sha256:
@@ -96,7 +110,14 @@ def convert(weights, output, opset, annotation, sha256):
         raise ValueError("Expected normalized text embeddings")
     print("text_sha256", hashlib.sha256(model.txt_feats.numpy().tobytes()).hexdigest())
     image = torch.rand(1, 3, 640, 640, generator=torch.Generator().manual_seed(26))
-    reference = model(image)[0]
+    bgr = cv2.imread(str(test_image))
+    if bgr is None:
+        raise ValueError("Expected a readable real test image")
+    rgb = cv2.cvtColor(cv2.resize(bgr, (640, 640)), cv2.COLOR_BGR2RGB)
+    real = torch.from_numpy(rgb).permute(2, 0, 1).contiguous().float()[None] / 255
+    cases = [(x, model(x)[0]) for x in (image, real)]
+    if cases[1][1][:, 4:].max() < .001:
+        raise ValueError("The real image needs at least one active detection")
     for layer in model.modules():
         if isinstance(layer, torch.nn.AdaptiveMaxPool2d):
             layer.forward = MethodType(pool_windows, layer)
@@ -105,12 +126,15 @@ def convert(weights, output, opset, annotation, sha256):
     with TemporaryDirectory(dir=output.parent) as tmp:
         path = Path(tmp) / "world.onnx"
         with patch.object(torch, "einsum", attention):
+            for sample, reference in cases:
+                verify([t.numpy() for t in model(sample)], reference, head.stride, strict=True)
             torch.onnx.export(model, image, str(path), input_names=["images"], output_names=names,
                               opset_version=opset, dynamo=False)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
-        verify(session, image, reference, head.stride)
+        for sample, reference in cases:
+            verify(session.run(names, {"images": sample.numpy()}), reference, head.stride)
         path.replace(output)
 
 
@@ -121,5 +145,6 @@ if __name__ == "__main__":
     parser.add_argument("--annotation", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
+    parser.add_argument("--test-image", required=True, type=Path)
     args = parser.parse_args()
-    convert(args.weights, args.output, args.opset, args.annotation, args.sha256)
+    convert(args.weights, args.output, args.opset, args.annotation, args.sha256, args.test_image)
