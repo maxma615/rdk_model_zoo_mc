@@ -203,6 +203,17 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 cls/seg/pose/obb exporters do not accept `--require-local`. Check that the absolute checkpoint paths exist before running; do not pass that flag to these four scripts.
 
+For stereo 3D detection use the [S3D source revision](https://github.com/ultralytics/ultralytics/tree/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6)
+in a separate environment. Set `YOLO26_S3D_SOURCE` to that checkout. The adapter
+shares integer correlations across fractional offsets and avoids scatter updates.
+The KITTI Chen graph requires two RGB tensors in left, right order, each
+[1, 3, 384, 1248]. Do not use the single-image mapper for this graph.
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_s3d_bpu.py \
+  --weights /models/yolo26n-s3d.pt --output /models/yolo26n-s3d.bpu.onnx
+```
+
 Use the dynamic YOLO26-ReID ONNX encoder with onnx, onnxslim, onnxruntime
 and NumPy. The adapter fixes the input at [1, 3, 448, 448] and extracts the
 512 features before L2 normalization. Normalize on the host after inference.

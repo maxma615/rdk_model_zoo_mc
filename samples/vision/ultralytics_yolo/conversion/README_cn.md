@@ -190,6 +190,15 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 的 cls/seg/pose/obb 导出器不支持 `--require-local`；请在运行前自行确认上述绝对路径存在，不能把该参数传给它们。
 
+双目 3D 检测需要独立环境，使用 [S3D 源码版本](https://github.com/ultralytics/ultralytics/tree/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6)，
+将 `YOLO26_S3D_SOURCE` 指向该检出目录。导出时复用整数偏移的相关性结果，避免散点写入。
+KITTI Chen 图需要左、右两路 RGB 输入，形状均为 [1, 3, 384, 1248]，不能使用单图转换入口。
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_s3d_bpu.py \
+  --weights /models/yolo26n-s3d.pt --output /models/yolo26n-s3d.bpu.onnx
+```
+
 YOLO26-ReID 使用官方动态 ONNX。安装 onnx、onnxslim、onnxruntime 和 NumPy。
 脚本固定输入为 [1, 3, 448, 448]，提取 L2 归一化之前的 512 维向量。
 推理后在主机做 L2 归一化。写文件前用三组固定随机输入比较原始输出与归一化后的结果。
