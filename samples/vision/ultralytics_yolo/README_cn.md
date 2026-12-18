@@ -217,3 +217,12 @@ v9e-seg 本次使用 `--disable-mkldnn`。脚本校验权重摘要、类别顺�
 python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_detect \
   --weights yolo26n-objv1-150.pt --opset 11 --image test.jpg --output objv1-detect-n-x5
 ```
+
+### YOLO26 Objects365v1 实例分割
+
+从仓库根目录执行。支持 n/s/m/l/x 五档预训练权重。X5 使用 opset 11，S100、S100P 和 S600 使用 17。每次使用新目录。该工具显式启用 one-to-one 分支，按权重中的 365 类顺序核对每个尺度的分类分数和边框距离。另核对 32 个掩码系数和原型图。示例图仅验证导出一致性。请使用 Objects365v1 的对应标注评价准确率。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_seg \
+  --weights yolo26n-objv1-seg.pt --opset 11 --image test.jpg --output objv1-seg-n-x5
+```
