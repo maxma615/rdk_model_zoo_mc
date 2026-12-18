@@ -22,3 +22,48 @@ class StereoDecodeTest(unittest.TestCase):
             unpack(raw[:, :81], grid)
         with self.assertRaises(ValueError):
             unpack(raw, grid.flip(0))
+
+
+class StereoCaptureTest(unittest.TestCase):
+    def test_capture_identity(self):
+        import tempfile
+        from pathlib import Path
+        import numpy as np
+        from samples.vision.ultralytics_yolo.evaluator.eval_yolo_s3d import read_capture
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "000001.npz"
+            np.savez_compressed(path, model_sha256="a" * 64, backend="x5", inputs=["l", "r"],
+                                raw=np.zeros((1, 84, 9828), np.float32))
+            _, identity = read_capture(path, ["l", "r"], None)
+            self.assertEqual(identity, ("x5", "a" * 64))
+            with self.assertRaises(ValueError):
+                read_capture(path, ["r", "l"], identity)
+            with self.assertRaises(ValueError):
+                read_capture(path, ["l", "r"], ("s600", "a" * 64))
+
+    def test_stereo_transport(self):
+        import numpy as np
+        from types import SimpleNamespace
+        from samples.vision.ultralytics_yolo.conversion.stereo_image import stereo_canvas
+        from samples.vision.ultralytics_yolo.runtime.python.stereo_output import bind_pair, full_output
+
+        left = np.full((375, 1242, 3), [1, 2, 3], np.uint8)
+        canvas = stereo_canvas(left, left + 3)
+        self.assertEqual(canvas[3, 0].tolist(), [3, 2, 1, 6, 5, 4])
+        self.assertTrue((canvas[2] == 114).all())
+        with self.assertRaises(ValueError):
+            full_output(np.zeros((1, 81, 9828), np.float32))
+        for target in ("x5", "s100", "s100p", "s600"):
+            shapes = {}
+            for side in ("left_img", "right_img"):
+                if target == "x5":
+                    shapes[side] = (1, 3, 384, 1248)
+                else:
+                    shapes[side + "_y"] = (1, 384, 1248, 1)
+                    shapes[side + "_uv"] = (1, 192, 624, 2)
+            meta = SimpleNamespace(model_name="s3d", input_shapes=shapes, input_names=list(reversed(shapes)),
+                                   input_dtypes={name: np.uint8 for name in shapes})
+            bindings = bind_pair(meta, target)
+            self.assertTrue(all(name.startswith("left_img") for name in bindings[0].roles.values()))
+            self.assertTrue(all(name.startswith("right_img") for name in bindings[1].roles.values()))

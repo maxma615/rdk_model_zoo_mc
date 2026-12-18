@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""KITTI Chen stereo FP32 evaluation using the pinned upstream S3D validator."""
+"""KITTI Chen stereo FP32 and board evaluation using the pinned upstream S3D validator."""
 import argparse
 import ast
 import hashlib
@@ -25,7 +25,22 @@ def unpack(raw, grid):
     return pred
 
 
-def evaluate(model, root, output, split):
+def read_capture(path, hashes, previous):
+    with np.load(path, allow_pickle=False) as record:
+        identity = (str(record["backend"]), str(record["model_sha256"]))
+        if identity[0] not in ("x5", "s100", "s100p", "s600") or len(identity[1]) != 64:
+            raise ValueError("Invalid capture identity")
+        if previous is not None and previous != identity:
+            raise ValueError("Mixed board or model in capture")
+        if record["inputs"].tolist() != hashes:
+            raise ValueError(f"Stereo input mismatch for {path}")
+        raw = record["raw"]
+        if raw.dtype != np.float32 or raw.shape != (1, 84, 9828):
+            raise ValueError("Expected full FP32 predictions")
+        return raw, identity
+
+
+def evaluate(model, root, output, split, capture=None):
     import onnxruntime as ort
     import torch
     import yaml
@@ -55,20 +70,29 @@ def evaluate(model, root, output, split):
         raise ValueError(f"Unexpected {split} size {len(loader.dataset)}")
     digest = hashlib.sha256()
     seen = set()
+    identity = None
+    if capture is not None and len(list(capture.glob("*.npz"))) != expected:
+        raise ValueError("Incomplete stereo capture")
     for i, batch in enumerate(loader):
         left = Path(batch["im_file"][0])
         if left.stem in seen:
             raise ValueError(f"Repeated frame {left}")
         seen.add(left.stem)
+        hashes = []
         for path in (left, root / "images" / split / "right" / left.name,
                      root / "calib" / split / (left.stem + ".txt"),
                      root / "labels" / split / (left.stem + ".txt")):
-            digest.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
+            file_hash = hashlib.sha256(path.read_bytes())
+            hashes.append(file_hash.hexdigest())
+            digest.update(path.name.encode() + file_hash.digest())
         batch = val.preprocess(batch)
         image = batch["img"].numpy()
         if image.shape != (1, 6, 384, 1248):
             raise ValueError(image.shape)
-        raw, = session.run(None, {"left_img": image[:, :3], "right_img": image[:, 3:]})
+        if capture is None:
+            raw, = session.run(None, {"left_img": image[:, :3], "right_img": image[:, 3:]})
+        else:
+            raw, identity = read_capture(capture / (left.stem + ".npz"), hashes[:2], identity)
         val.update_metrics(val.postprocess(unpack(raw, grid)), batch)
         if (i + 1) % 100 == 0:
             print(f"{i+1}/{expected} pairs", flush=True)
@@ -78,6 +102,9 @@ def evaluate(model, root, output, split):
                   model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(), backend="onnxruntime-cpu",
                   config_sha256=hashlib.sha256(config.read_bytes()).hexdigest(), settings=args,
                   metrics={k: float(v) for k, v in val.get_stats().items()})
+    if identity is not None:
+        result["reference_onnx_sha256"] = result["model_sha256"]
+        result["backend"], result["model_sha256"] = identity
     payload = json.dumps(result, allow_nan=False, indent=2)
     with output.open("x") as stream:
         stream.write(payload + "\n")
@@ -90,5 +117,6 @@ if __name__ == "__main__":
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--split", choices=["dev", "test"], default="test")
+    parser.add_argument("--capture", type=Path, help="Board NPZ directory. Use the matching FP32 ONNX for metadata.")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.output, args.split)
+    evaluate(args.model, args.root, args.output, args.split, args.capture)
