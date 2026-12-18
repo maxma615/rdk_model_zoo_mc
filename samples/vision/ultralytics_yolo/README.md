@@ -151,3 +151,15 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - Dataset scoring goes through the [evaluator](evaluator/README.md); further
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
+
+### Additional YOLOv9 validation for S600
+
+From the repository root run `python -m samples.vision.ultralytics_yolo.conversion.export_v9`
+with `--weights` (yolov9t.pt, yolov9c-seg.pt or yolov9e-seg.pt), `--annotation`
+(instances_val2017.json), `--test-image` and a new `--output` directory.
+Use `--disable-mkldnn` to reproduce the v9e-seg run. The exporter checks the checkpoint
+digest, label order, boxes, scores and applicable mask coefficients and prototypes on
+random and real inputs before writing opset 17 model.onnx and manifest.json.
+Run evaluator.eval_yolo26_coco for detection or evaluator.eval_yoloe_prompt with
+`--manifest` for closed-set 80-class box and mask AP. Both floating-point and board
+evaluations require all 5000 COCO val2017 images.

@@ -63,3 +63,24 @@ class GrayscaleExportTest(unittest.TestCase):
         torch.testing.assert_close(layer(colors).flatten(), torch.tensor([.299, .587, .114]))
         gray = torch.linspace(0, 1, 256).reshape(1, 1, 16, 16)
         torch.testing.assert_close(layer(gray.expand(-1, 3, -1, -1)), gray)
+
+
+@unittest.skipUnless(os.getenv("YOLO_WORLD_EXPORT") == "1", "Requires the export environment")
+class V9ExportTest(unittest.TestCase):
+    def test_mask_order_and_prototypes(self):
+        import torch
+        from unittest.mock import patch
+        from samples.vision.ultralytics_yolo.conversion import export_v9
+        prediction = torch.zeros(1, 116, 8400)
+        proto = torch.zeros(1, 32, 160, 160)
+        raw = [None] * 10
+        for i, side in zip((2, 5, 8), (80, 40, 20)):
+            raw[i] = torch.zeros(1, side, side, 32).numpy()
+        raw[-1] = torch.zeros(1, 160, 160, 32).numpy()
+        with patch.object(export_v9, "verify"):
+            export_v9.check(raw, prediction, proto, None)
+            for i in (2, 5, 8, 9):
+                raw[i][0, 0, 0, 1] = .01
+                with self.assertRaises(AssertionError):
+                    export_v9.check(raw, prediction, proto, None)
+                raw[i][0, 0, 0, 1] = 0

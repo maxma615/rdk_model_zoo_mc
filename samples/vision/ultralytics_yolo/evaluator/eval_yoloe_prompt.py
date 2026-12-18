@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Evaluate a fixed 80-prompt YOLOE segmentation graph on COCO val2017."""
+"""Evaluate fixed YOLOE prompts or closed-set YOLOv9 segmentation on COCO val2017."""
 import argparse
 import hashlib
 import json
@@ -32,13 +32,16 @@ def evaluate(args):
     annotation = args.root / "annotations/instances_val2017.json"
     truth = COCO(str(annotation))
     manifest = json.loads(args.manifest.read_text())
+    closed = manifest["mode"] == "closed-set"
+    if closed and manifest["variant"] not in {"yolov9c-seg", "yolov9e-seg"}:
+        raise ValueError("Unexpected closed-set segmentation variant")
     categories = ordered_categories(truth, manifest)
     ids = sorted(truth.getImgIds())
     if len(ids) != 5000:
         raise ValueError("Expected the full 5000-image COCO val2017 split")
     model_sha = hashlib.sha256(args.model.read_bytes()).hexdigest()
     if args.backend == "onnx" and manifest["onnx_sha256"] != model_sha:
-        raise ValueError("Prompt manifest and ONNX differ")
+        raise ValueError("Segmentation manifest and ONNX differ")
     predict = predictor(args, classes=80, conf=CONF)
     args.output.mkdir(parents=True, exist_ok=False)
     digest = hashlib.sha256(annotation.read_bytes())
@@ -62,8 +65,12 @@ def evaluate(args):
             if i % 100 == 0:
                 print(f"{i}/5000", flush=True)
     scores = dict(dataset="COCO val2017", images=len(ids), dataset_sha256=digest.hexdigest(),
-                  backend=args.backend, model_sha256=model_sha, prompt_mode=manifest["mode"],
-                  prompt_sha256=manifest["prompt_source_sha256"], score_threshold=CONF, nms_threshold=NMS)
+                  backend=args.backend, model_sha256=model_sha, score_threshold=CONF, nms_threshold=NMS)
+    if closed:
+        scores.update(variant=manifest["variant"], checkpoint_sha256=manifest["checkpoint_sha256"],
+                      onnx_sha256=manifest["onnx_sha256"])
+    else:
+        scores.update(prompt_mode=manifest["mode"], prompt_sha256=manifest["prompt_source_sha256"])
     for kind, metric in (("bbox", "box_ap"), ("segm", "mask_ap")):
         rows = []
         with records.open() as stream:
@@ -76,7 +83,7 @@ def evaluate(args):
                     row["segmentation"] = row.pop("segm")
                 rows.append(row)
         if not rows:
-            raise ValueError("No YOLOE predictions")
+            raise ValueError("No segmentation predictions")
         validator = COCOeval(truth, truth.loadRes(rows), kind)
         validator.evaluate()
         validator.accumulate()
