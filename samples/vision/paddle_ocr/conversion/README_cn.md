@@ -300,3 +300,7 @@ python3 -m samples.vision.paddle_ocr.evaluator.eval_v6_rec --variant v5-en \
 el、en、eslav、korean、latin、ta、te、th。按原始顺序保留重复字符，另加 CTC
 空白和空格。使用 1×3×48×320 BGR 输入，逐模型核对 40 步输出的类别数、
 浮点误差和贪心索引。IIIT5K 英文评测只适用于 en。其余语种需要单独验证。
+
+### X5 浮点输入校准
+
+先用 [X5 转换命令](README.md#float-feature-calibration-on-x5) 将 NCHW 数组写成无文件头的 float32 数据。X5 校准目录只挂载输出的二进制文件，摘要清单放在目录外。S100、S100P、S600 继续使用原始 NumPy 文件。

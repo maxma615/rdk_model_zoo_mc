@@ -324,3 +324,15 @@ duplicate tokens at their original indices and adds CTC blank and space.
 The fixed BGR input is 1×3×48×320. It checks class counts, numeric error
 and greedy indices for all 40 steps. Use IIIT5K only for en. Each other
 language requires separate validation.
+
+### Float feature calibration on X5
+
+The X5 hb_mapper reader expects headerless float32 input. Run from the repository root.
+
+```bash
+python3 -m utils.py_utils.x5_calibration npy_dir raw_dir --shape 1 3 48 320 --count 100 > raw-manifest.json
+```
+
+Mount only raw_dir at the recipe calibration path on X5. S100, S100P and S600
+use the original NumPy directory. Keep the digest manifest outside both directories.
+The OCR example uses recognition crops. For PP-LCNet orientation use `--shape 1 3 80 160 --count 100`.
