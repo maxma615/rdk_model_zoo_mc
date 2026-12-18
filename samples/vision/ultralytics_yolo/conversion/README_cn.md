@@ -812,3 +812,19 @@ python3 samples/vision/ultralytics_yolo/conversion/prepare_x5_onnx.py \
 
 单图模型使用现有 X5 转换入口编译新文件。双目模型仍需配对校准。
 ONNX 校验通过后还需要完成编译与板端验证。
+
+### KITTI Chen 双目编译
+
+在对应工具链容器中运行双目入口。脚本校验两路 384×1248 输入的左右顺序和
+84 通道输出，从 images/train/left 和 images/train/right 选取 32 对同名训练帧。
+左右相机的缩放、114 填充和样本顺序一致。X5 使用原始范围的 float32 RGB CHW，
+S 系列使用归一化后的 NumPy 文件。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/mapper_stereo.py \
+  --platform x5 --onnx /models/yolo26n-s3d.x5.onnx \
+  --root /datasets/kitti-stereo-chen --ws /work/stereo-n-x5
+```
+
+X5 使用 opset 11 版本。请指定新工作目录，保留 config.yaml、pairs.json、
+校准张量及编译日志。仅检查配对和配置时可用 `--prepare-only`。

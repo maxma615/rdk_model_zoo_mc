@@ -868,3 +868,21 @@ python3 samples/vision/ultralytics_yolo/conversion/prepare_x5_onnx.py \
 Run the normal X5 mapper on the new file for single-image inputs. Stereo
 models still require paired calibration. A successful ONNX check alone
 does not establish compiler or board support.
+
+### KITTI Chen stereo compilation
+
+Use the dedicated mapper inside the target compiler container. It checks
+the two ordered 384×1248 inputs and 84-channel output and samples 32
+matching pairs from images/train/left and images/train/right. Both views
+share resize geometry, padding 114 and the same sample order. X5 uses
+raw float32 RGB CHW. The S series uses normalized NumPy input files.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/mapper_stereo.py \
+  --platform x5 --onnx /models/yolo26n-s3d.x5.onnx \
+  --root /datasets/kitti-stereo-chen --ws /work/stereo-n-x5
+```
+
+Specify a new workspace. Use the opset 11 graph for X5. The workspace
+retains config.yaml, pairs.json, calibration tensors and compiler logs.
+Use `--prepare-only` to inspect paired data without invoking the compiler.
