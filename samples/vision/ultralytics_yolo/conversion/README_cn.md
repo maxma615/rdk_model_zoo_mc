@@ -868,3 +868,30 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx
 校准与评测使用 1280×1280 等比缩放，填充值 127。验证集需要 val2017 和 annotations/person_keypoints_val2017.json。板端替换 backend、模型路径和输出目录。C++ 使用 `--task pose --score-thres 0.001 --nms-thres 0.7`，第 4 个尺度步长为 64。每张图按 COCO 关键点评测规则保留得分最高的 20 人。
 
 若 oneDNN 的舍入误差影响一致性检查，可使用新目录并传入 `--native-cpu`，在参考推理和导出时关闭 oneDNN。校验容差保持不变，清单会记录后端设置。
+
+### YOLO-NAS S/M/L
+
+建议单独使用 Python 3.10 环境。导出测试使用 SuperGradients 3.7.1、PyTorch 2.5.1、
+torchvision 0.20.1、Ultralytics 8.4.153、NumPy 1.26.4、ONNX 1.16.2 和
+ONNX Runtime 1.19.2。保留 [Ultralytics 官方资产](https://github.com/ultralytics/assets/releases/tag/v8.4.0)
+中的原始文件名。分发制品前请核对 YOLO-NAS 权重许可。
+
+设置 COCO 为 COCO 2017 数据目录后，在仓库根目录执行
+
+```bash
+for size in s m l; do
+  for op in 11 17; do
+    python -m samples.vision.ultralytics_yolo.conversion.export_nas \
+      --weights "yolo_nas_${size}.pt" --opset "$op" \
+      --annotation "$COCO/annotations/instances_val2017.json" \
+      --test-image "$COCO/val2017/000000000139.jpg" \
+      --output "yolo_nas_${size}-$op.onnx"
+  done
+done
+```
+
+导出前校验权重 SHA-256 和 COCO 类别顺序，用随机输入和真实图片逐项对照
+SuperGradients 的检测框和类别概率。X5 使用 opset 11，S100、S100P、S600
+使用 opset 17。复用 YOLO26 六输出转换流程和 COCO 评测器，输入为 640×640
+RGB，等比例线性缩放并填充 127。步长 8、16、32 各输出一组 NHWC 分类
+logits 和已投影的 LTRB 距离。后处理只做一次 sigmoid 和距离解码。
