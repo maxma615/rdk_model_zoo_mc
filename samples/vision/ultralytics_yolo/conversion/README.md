@@ -203,6 +203,17 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 cls/seg/pose/obb exporters do not accept `--require-local`. Check that the absolute checkpoint paths exist before running; do not pass that flag to these four scripts.
 
+For the single-class YOLO26-Text detector, use the OBB exporter below. Its
+score and angle tensors both have one channel, so preserve the nine names
+`cls_8`, `box_8`, `angle_8` and their stride-16 and stride-32 counterparts.
+Bind compiled outputs by verified role names, never by shape alone.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_obb_bpu.py \
+  --weights /models/yolo26n-text.pt --require-local --opset 17 \
+  --output /models/yolo26n-text.bpu.onnx
+```
+
 For semantic conversion, export a local Cityscapes or ADE20K checkpoint with
 Ultralytics 8.4.153 and ONNX 1.23.2. The standalone adapter extracts stride-8
 logits (1 × 19 or 150 × 80 × 80 at 640 input). To reproduce the original map,

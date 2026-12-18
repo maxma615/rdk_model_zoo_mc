@@ -190,6 +190,16 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 的 cls/seg/pose/obb 导出器不支持 `--require-local`；请在运行前自行确认上述绝对路径存在，不能把该参数传给它们。
 
+单类别 YOLO26-Text 文字检测使用以下 OBB 导出命令。分数和角度输出都是单通道，
+需保留 `cls_8`、`box_8`、`angle_8` 及步幅 16、32 对应的九个名称。
+编译后应核对实际输出名与角色映射，不能只靠形状区分。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_obb_bpu.py \
+  --weights /models/yolo26n-text.pt --require-local --opset 17 \
+  --output /models/yolo26n-text.bpu.onnx
+```
+
 语义分割转换使用本地 Cityscapes 或 ADE20K 权重，导出环境为 Ultralytics 8.4.153 和 ONNX 1.23.2。
 独立脚本提取步幅为 8 的分类分数，640 输入对应 [1, 19, 80, 80] 或 [1, 150, 80, 80]。
 还原原始类别图时，先对每个通道做半像素坐标双线性插值，再沿通道取 ArgMax。
