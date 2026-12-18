@@ -1938,3 +1938,19 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### YOLO26 scene text validation
+
+Use COCO-Text v2 annotations in `cocotext.v2.zip`, 12-digit COCO filenames
+in `images/`, and HierText's `validation.jsonl.gz` and `validation/*.jpg`
+under one source directory. From the repository root run
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
+```
+
+This follows the [upstream split and polygon rules](https://github.com/ultralytics/ultralytics/blob/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6/ultralytics/cfg/datasets/scene-text-obb.yaml).
+The destination must be new. It contains 4,927 COCO-Text and 1,724 HierText
+validation images, legible word polygons and a validation digest. Images
+may be hard-linked. Keep both directories immutable. Exclude these images
+from calibration. No detection metrics are computed by this step.

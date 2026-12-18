@@ -1926,3 +1926,18 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### YOLO26 场景文字验证集
+
+在 SOURCE 下放置 COCO-Text 的 `cocotext.v2.zip`、十二位数字命名的
+`images/*.jpg`、HierText 的 `validation.jsonl.gz` 和 `validation/*.jpg`。
+在仓库根目录执行以下命令，DESTINATION 应为尚不存在的目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
+```
+
+按[上游划分及多边形规则](https://github.com/ultralytics/ultralytics/blob/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6/ultralytics/cfg/datasets/scene-text-obb.yaml)
+生成 COCO-Text 4,927 张和 HierText 1,724 张验证图、可辨识单词标注及摘要。
+图像可能通过硬链接共享，请保持源目录和输出目录只读。验证图不可用于校准。
+此步骤只准备数据，未计算检测精度。
