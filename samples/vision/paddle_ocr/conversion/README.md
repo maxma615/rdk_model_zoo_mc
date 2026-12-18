@@ -304,3 +304,23 @@ python -m samples.vision.paddle_ocr.conversion.freeze_v6_medium \
 ```
 
 The tool compares the embedded 18,708 characters in order, freezes 1×3×48×320 and compares every output and per-position argmax against the dynamic graph on three inputs. It writes rec.onnx and verification.json. This check uses the same tensors on both graphs and does not establish the origin of the previous S100 binary or a dataset recognition score.
+
+### Ultralytics multilingual PP-OCRv5 mobile recognition
+
+Run from the repository root with a real word crop, the original asset name
+and a new destination.
+
+```bash
+python3 -m samples.vision.paddle_ocr.conversion.freeze_v5_mobile \
+  --source en_PP-OCRv5_mobile_rec.onnx --crop "$WORD_IMAGE" --destination en-fixed
+python3 -m samples.vision.paddle_ocr.evaluator.eval_v6_rec --variant v5-en \
+  --model en-fixed/model.onnx --dictionary en-fixed/characters.txt \
+  --data "$IIIT5K" --output en-eval
+```
+
+The converter verifies checkpoint digests in v5_sources.json for arabic,
+cyrillic, devanagari, el, en, eslav, korean, latin, ta, te and th. It keeps
+duplicate tokens at their original indices and adds CTC blank and space.
+The fixed BGR input is 1×3×48×320. It checks class counts, numeric error
+and greedy indices for all 40 steps. Use IIIT5K only for en. Each other
+language requires separate validation.

@@ -283,3 +283,20 @@ python -m samples.vision.paddle_ocr.conversion.freeze_v6_medium \
 ```
 
 工具逐项核对内置的 18,708 个字符及顺序，固定输入为 1×3×48×320，并用三组相同输入对照动态与静态图的完整输出和各位置最大值索引。输出为 rec.onnx 和 verification.json。该检查无法确认旧版 S100 制品的来源，数据集识别精度需单独评测。
+
+### Ultralytics 多语种 PP-OCRv5 mobile 识别
+
+在仓库根目录运行以下命令。使用原始权重文件名和真实单词裁剪图，输出目录应尚不存在。
+
+```bash
+python3 -m samples.vision.paddle_ocr.conversion.freeze_v5_mobile \
+  --source en_PP-OCRv5_mobile_rec.onnx --crop "$WORD_IMAGE" --destination en-fixed
+python3 -m samples.vision.paddle_ocr.evaluator.eval_v6_rec --variant v5-en \
+  --model en-fixed/model.onnx --dictionary en-fixed/characters.txt \
+  --data "$IIIT5K" --output en-eval
+```
+
+转换器核对 v5_sources.json 中的权重摘要。支持 arabic、cyrillic、devanagari、
+el、en、eslav、korean、latin、ta、te、th。按原始顺序保留重复字符，另加 CTC
+空白和空格。使用 1×3×48×320 BGR 输入，逐模型核对 40 步输出的类别数、
+浮点误差和贪心索引。IIIT5K 英文评测只适用于 en。其余语种需要单独验证。

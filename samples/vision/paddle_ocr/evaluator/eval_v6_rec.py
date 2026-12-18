@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Evaluate standalone PP-OCRv6 medium recognition on all IIIT5K test words."""
+"""Evaluate PP-OCRv6 medium or English PP-OCRv5 mobile recognition on all IIIT5K test words."""
 import argparse
 import hashlib
 import json
@@ -40,12 +40,19 @@ def predictor(model, backend):
     return predict
 
 
-def evaluate(model, data, dictionary, output, backend):
-    if digest(data / "test.json") != TEST_SHA or digest(dictionary) != DICTIONARY:
-        raise ValueError("Unverified IIIT5K test manifest or PP-OCRv6 vocabulary")
+VOCABULARIES = {
+    "v6-medium": (DICTIONARY, 18710),
+    "v5-en": ("10216713ba5f7a7d0bad625079395b7e8ac96901f4fa44d762d1222af097d52c", 438),
+}
+
+
+def evaluate(model, data, dictionary, output, backend, variant="v6-medium"):
+    dictionary_sha, classes = VOCABULARIES[variant]
+    if digest(data / "test.json") != TEST_SHA or digest(dictionary) != dictionary_sha:
+        raise ValueError("Unverified IIIT5K test manifest or recognition vocabulary")
     tokens = ["blank", *dictionary.read_text(encoding="utf-8").splitlines(), " "]
     rows = json.loads((data / "test.json").read_text(encoding="utf-8"))
-    if len(rows) != 3000 or len(tokens) != 18710:
+    if len(rows) != 3000 or len(tokens) != classes:
         raise ValueError("Incomplete split or vocabulary")
     predict = predictor(model, backend)
     output.mkdir(parents=True, exist_ok=False)
@@ -59,7 +66,7 @@ def evaluate(model, data, dictionary, output, backend):
             tensor = prepare(cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR), "rec")
             inputs.update(tensor.tobytes())
             scores = np.asarray(predict(tensor))
-            if scores.shape != (1, 40, 18710):
+            if scores.shape != (1, 40, classes):
                 raise ValueError(f"Unexpected output shape {scores.shape}")
             text = ctc_greedy_decode(scores, tokens)
             exact += text == expected
@@ -68,7 +75,7 @@ def evaluate(model, data, dictionary, output, backend):
             if i % 100 == 0:
                 print(f"{i}/{len(rows)}", flush=True)
     metrics = dict(dataset="IIIT5K", split="test", images=len(rows), backend=backend,
-                   model_sha256=digest(model), dataset_sha256=TEST_SHA, dictionary_sha256=DICTIONARY,
+                   model_sha256=digest(model), dataset_sha256=TEST_SHA, dictionary_sha256=dictionary_sha,
                    tensor_sha256=inputs.hexdigest(), exact_accuracy=exact / len(rows),
                    casefold_accuracy=folded / len(rows))
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
@@ -79,4 +86,5 @@ if __name__ == "__main__":
     for key in ("model", "dictionary", "data", "output"):
         parser.add_argument("--" + key, required=True, type=Path)
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
+    parser.add_argument("--variant", choices=VOCABULARIES, default="v6-medium")
     evaluate(**vars(parser.parse_args()))
