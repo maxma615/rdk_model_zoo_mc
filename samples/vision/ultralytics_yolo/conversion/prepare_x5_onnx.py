@@ -66,7 +66,7 @@ def lower(model):
                 nodes.append(node)
                 nodes.append(helper.make_node("Transpose", [node.output[0]], [final], perm=perm))
                 continue
-        elif op not in {"Add", "AveragePool", "Clip", "Concat", "Constant", "Conv", "Div", "Expand",
+        elif op not in {"Add", "AveragePool", "Clip", "Concat", "Constant", "Conv", "ConvTranspose", "Div", "Expand",
                         "Flatten", "Gather", "Gemm", "GlobalAveragePool", "GlobalMaxPool", "Identity",
                         "MatMul", "MaxPool", "Mul", "Pad", "ReduceL2", "ReduceMean", "Shape", "Sigmoid",
                         "Slice", "Sub", "Transpose"}:
