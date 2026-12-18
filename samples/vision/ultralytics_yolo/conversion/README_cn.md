@@ -839,3 +839,14 @@ python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /dat
 ```
 
 仅量化编码器，使用 640×640 直接缩放与线性插值。导出时校验 P3、P4、P5 和完整查询，保留同次导出的两个文件及 sha256.json。端到端测速应包含 CPU 解码。导出校验不代表板端编译或推理通过。
+
+### 固定 COCO 词表的 YOLO-World
+
+使用官方 YOLOv8-World 或 Worldv2 权重内置的 COCO 80 类文本特征，导出仅输入图像的固定词表模型。独立 YOLOWorld 示例的离线词表接口仍单独保留。先从[官方发布页](https://github.com/ultralytics/assets/releases/tag/v8.4.0)核对可信权重 SHA-256。验证环境使用 Ultralytics 8.4.153。
+
+```bash
+python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKPOINT_SHA256" \
+  --annotation "$COCO/annotations/instances_val2017.json" --opset 11 --output worldv2-s.onnx
+```
+
+X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征归一化和六路 NHWC 输出，并用固定随机输入对照 PyTorch 的框坐标和分类分数。请保留日志里的文本特征摘要。全量精度复用 `evaluator/eval_yolo26_coco.py` 的六路输出协议，按 640 方形等比补边、分类别 NMS 评测 COCO 完整验证集。导出对照结果不能作为全量精度或板端性能。

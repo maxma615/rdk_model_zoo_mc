@@ -897,3 +897,14 @@ python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /dat
 ```
 
 Quantize only the encoder with linear stretch resizing to 640×640. Export checks P3, P4, P5 and complete queries. Keep both graphs and sha256.json together. Include CPU decoding in end-to-end benchmarks. Board compilation and inference need separate validation.
+
+### YOLO-World with frozen COCO classes
+
+Use the official YOLOv8-World or Worldv2 checkpoint with its embedded COCO-80 text features. This produces an image-only graph for a fixed vocabulary. It does not replace the separate offline-vocabulary YOLOWorld sample. Check the asset SHA-256 against the [upstream release](https://github.com/ultralytics/assets/releases/tag/v8.4.0) before loading trusted weights. Tested with Ultralytics 8.4.153.
+
+```bash
+python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKPOINT_SHA256" \
+  --annotation "$COCO/annotations/instances_val2017.json" --opset 11 --output worldv2-s.onnx
+```
+
+Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized embeddings, six NHWC outputs and parity with the original PyTorch coordinates and scores on a seeded input. Record the printed text digest. Evaluate with `evaluator/eval_yolo26_coco.py` from the repository using the same six-output contract, 640-square letterboxing, classwise NMS and the complete COCO validation split. The graph check alone gives no dataset accuracy or board performance.

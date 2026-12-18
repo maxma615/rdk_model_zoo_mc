@@ -1,0 +1,125 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+"""Freeze YOLO-World checkpoint COCO embeddings and export six direct LTRB heads."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import MethodType
+from unittest.mock import patch
+
+import numpy as np
+import onnxruntime as ort
+import torch
+from ultralytics import YOLO
+from ultralytics.nn.modules.head import WorldDetect
+from ultralytics.utils.tal import dist2bbox, make_anchors
+
+
+def attention(equation, a, b):
+    """Express the four World attention contractions with opset 11 matrix products."""
+    if equation == "bmchw,bnmc->bmhwn":
+        batch, heads, _, height, width = a.shape
+        value = a.flatten(3).transpose(2, 3) @ b.permute(0, 2, 3, 1)
+        return value.reshape(batch, heads, height, width, b.shape[1])
+    if equation == "bnmc,bkmc->bmnk":
+        return a.transpose(1, 2) @ b.permute(0, 2, 3, 1)
+    if equation == "bmnk,bkmc->bnmc":
+        return (a @ b.transpose(1, 2)).transpose(1, 2)
+    if equation == "bchw,bkc->bkhw":
+        return (b @ a.flatten(2)).reshape(a.shape[0], b.shape[1], *a.shape[2:])
+    raise ValueError(f"Unreviewed World contraction {equation}")
+
+
+def pool_windows(layer, x):
+    """Exact adaptive max bins, including overlapping edges at 20, 40 and 80."""
+    if layer.output_size not in (3, (3, 3)) or layer.return_indices:
+        raise ValueError("Expected the World 3x3 image pooling branch")
+    for axis in (-2, -1):
+        length = int(x.shape[axis])
+        bins = []
+        for i in range(3):
+            start, end = i * length // 3, ((i + 1) * length + 2) // 3
+            bins.append(x.narrow(axis, start, end - start).amax(dim=axis, keepdim=True))
+        x = torch.cat(bins, dim=axis)
+    return x
+
+
+def raw_heads(head, features, text):
+    outputs = []
+    for i, x in enumerate(features):
+        n, _, h, w = x.shape
+        bins = head.cv2[i](x).reshape(n, 4 * head.reg_max, h * w)
+        distances = head.dfl(bins).reshape(n, 4, h, w)
+        scores = head.cv4[i](head.cv3[i](x), text)
+        outputs.extend(t.permute(0, 2, 3, 1) for t in (scores, distances))
+    return tuple(outputs)
+
+
+def verify(session, image, reference, strides):
+    raw = session.run(None, {"images": image.numpy()})
+    if len(raw) != 6:
+        raise ValueError("Expected six World outputs")
+    for i, t in enumerate(raw):
+        side = 80 >> (i // 2)
+        if t.shape != (1, side, side, (80, 4)[i % 2]) or not np.isfinite(t).all():
+            raise ValueError(f"Invalid World head {i}")
+    levels = [torch.from_numpy(t).permute(0, 3, 1, 2) for t in raw]
+    anchors, scales = make_anchors(levels[::2], strides, 0.5)
+    scores, boxes = [torch.cat([t.flatten(2) for t in levels[i::2]], 2) for i in range(2)]
+    xywh = dist2bbox(boxes, anchors.T, xywh=True, dim=1) * scales.T
+    for key, actual, ref, tol in (("xywh", xywh, reference[:, :4], .03),
+                                  ("scores", scores.sigmoid(), reference[:, 4:], 1e-4)):
+        torch.testing.assert_close(actual, ref, atol=tol, rtol=1e-4)
+        print(f"{key} max_abs={(actual - ref).abs().max().item():.8g}")
+
+
+@torch.no_grad()
+def convert(weights, output, opset, annotation, sha256):
+    if output.exists() or not weights.is_file() or weights.suffix != ".pt":
+        raise ValueError("Provide local .pt weights and a new output path")
+    if hashlib.sha256(weights.read_bytes()).hexdigest() != sha256:
+        raise ValueError("Checkpoint digest mismatch")
+    categories = json.loads(annotation.read_text())["categories"]
+    labels = [c["name"] for c in sorted(categories, key=lambda c: c["id"])]
+    model = YOLO(str(weights)).model.float().eval().fuse()
+    head = model.model[-1]
+    if (type(head) is not WorldDetect or head.nc != 80 or head.reg_max != 16
+            or head.stride.tolist() != [8, 16, 32] or model.txt_feats.shape != (1, 80, 512)
+            or len(set(labels)) != 80 or [model.names[i] for i in range(80)] != labels):
+        raise ValueError("Expected COCO-80 World checkpoint with matching embedded class order")
+    model.txt_feats = model.txt_feats.detach().cpu().float()
+    norms = model.txt_feats.norm(dim=-1)
+    if not torch.allclose(norms, torch.ones_like(norms), atol=.005):
+        raise ValueError("Expected normalized text embeddings")
+    print("text_sha256", hashlib.sha256(model.txt_feats.numpy().tobytes()).hexdigest())
+    image = torch.rand(1, 3, 640, 640, generator=torch.Generator().manual_seed(26))
+    reference = model(image)[0]
+    for layer in model.modules():
+        if isinstance(layer, torch.nn.AdaptiveMaxPool2d):
+            layer.forward = MethodType(pool_windows, layer)
+    head.forward = MethodType(raw_heads, head)
+    names = [f"{kind}_{s}" for s in (8, 16, 32) for kind in ("cls", "box")]
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        path = Path(tmp) / "world.onnx"
+        with patch.object(torch, "einsum", attention):
+            torch.onnx.export(model, image, str(path), input_names=["images"], output_names=names,
+                              opset_version=opset, dynamo=False)
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+        verify(session, image, reference, head.stride)
+        path.replace(output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--weights", required=True, type=Path)
+    parser.add_argument("--sha256", required=True)
+    parser.add_argument("--annotation", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
+    args = parser.parse_args()
+    convert(args.weights, args.output, args.opset, args.annotation, args.sha256)
