@@ -461,6 +461,10 @@ def decode_result(semantic, contract, selection, cfg, context):
         boxes, scores, ids, coefficients = decode_candidates(
             ordered, cfg.score_thres, cfg.max_det, cfg.single_label
         )
+        # At low score thresholds a direct LTRB head can invert an axis.
+        # Discard only that candidate after Top-K, keeping all fields aligned.
+        valid = (boxes[:, 2] >= boxes[:, 0]) & (boxes[:, 3] >= boxes[:, 1])
+        boxes, scores, ids, coefficients = (a[valid] for a in (boxes, scores, ids, coefficients))
         boxes, masks = restore_masks(
             boxes, coefficients, semantic["protos"][0], context
         )

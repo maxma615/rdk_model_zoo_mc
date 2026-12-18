@@ -218,6 +218,15 @@ class RuntimeTests(unittest.TestCase):
                     ),
                 )
 
+    def test_pf26_inverted_candidate_keeps_other_detections(self):
+        selection = resolve_selection("s100p", variant="26n")
+        runtime, data = fake_runtime(selection)
+        data["box_8"][0, 30, 30, 0] = -2
+        runner = build_runner(selection, runtime_loader=lambda: SimpleNamespace(HB_HBMRuntime=lambda p: runtime))
+        result = YOLOE(selection, runner=runner).predict(np.zeros((320, 640, 3), np.uint8))
+        self.assertEqual(result.class_ids.tolist(), [9])
+        self.assertEqual(len(result.masks), 1)
+
     def test_three_stages_match_predict_and_own_results(self):
         for target, variant in [("x5", "11s"), ("s100", "11s"), ("s100p", "26n")]:
             s = resolve_selection(target, variant=variant)
