@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Convert audited static YOLO heads to X5 opset 11 and check every output."""
+"""Convert audited static inference graphs to X5 opset 11 and check every output."""
 import argparse
 from pathlib import Path
 
@@ -34,7 +34,35 @@ def lower(model):
                 if attrs[key].i:
                     raise ValueError(f"Unsupported {key}")
                 node.attribute.remove(attrs[key])
-        elif op in ("Split", "ReduceSum"):
+        elif op == "LayerNormalization":
+            if (len(node.input) != 3 or len(node.output) != 1 or not all(node.input)
+                    or ("stash_type" in attrs and attrs["stash_type"].i != onnx.TensorProto.FLOAT)):
+                raise ValueError("Expected single-output float LayerNormalization with bias")
+            x, scale, bias = node.input
+            rank = ranks[x]
+            axis = attrs["axis"].i if "axis" in attrs else -1
+            if not -rank <= axis < rank:
+                raise ValueError("Invalid LayerNormalization axis")
+            axes = list(range(axis % rank, rank))
+            epsilon = attrs["epsilon"].f if "epsilon" in attrs else 1e-5
+            prefix = f"oe11_ln_{index}_"
+            graph.initializer.append(numpy_helper.from_array(np.array(epsilon, np.float32), prefix + "eps"))
+            for operation, inputs, result in (
+                ("ReduceMean", [x], "mean"),
+                ("Sub", [x, prefix + "mean"], "center"),
+                ("Mul", [prefix + "center"] * 2, "square"),
+                ("ReduceMean", [prefix + "square"], "variance"),
+                ("Add", [prefix + "variance", prefix + "eps"], "stabilized"),
+                ("Sqrt", [prefix + "stabilized"], "std"),
+                ("Div", [prefix + "center", prefix + "std"], "normalized"),
+                ("Mul", [prefix + "normalized", scale], "scaled"),
+                ("Add", [prefix + "scaled", bias], None),
+            ):
+                kwargs = dict(axes=axes, keepdims=1) if operation == "ReduceMean" else {}
+                target = prefix + result if result else node.output[0]
+                nodes.append(helper.make_node(operation, inputs, [target], **kwargs))
+            continue
+        elif op in ("Split", "ReduceSum", "Squeeze", "Unsqueeze"):
             if len(node.input) != 2 or node.input[1] not in tensors:
                 raise ValueError(f"Expected constant {op} parameters")
             values = numpy_helper.to_array(tensors[node.input[1]]).tolist()
@@ -67,7 +95,7 @@ def lower(model):
                 nodes.append(helper.make_node("Transpose", [node.output[0]], [final], perm=perm))
                 continue
         elif op not in {"Add", "AveragePool", "Clip", "Concat", "Constant", "Conv", "ConvTranspose", "Div", "Expand",
-                        "Flatten", "Gather", "Gemm", "GlobalAveragePool", "GlobalMaxPool", "Identity",
+                        "Erf", "HardSigmoid", "Relu", "Flatten", "Gather", "Gemm", "GlobalAveragePool", "GlobalMaxPool", "Identity",
                         "MatMul", "MaxPool", "Mul", "Pad", "ReduceL2", "ReduceMean", "Shape", "Sigmoid",
                         "Slice", "Sub", "Transpose"}:
             raise ValueError(f"Unaudited operator {op}")
