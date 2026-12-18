@@ -353,3 +353,20 @@ LTRB 和掩码系数匹配。解码时先移除填充，再将掩码概率还原
 
 测速范围为无提示的掩码生成，不含提示筛选。单路和双路使用相同的类别数和阈值。
 [FastSAM 评测](../../evaluator/README_cn.md#fastsam)合并 COCO 类别，每张图最多评估 100 个候选。
+
+### RT-DETR-L/X 分段推理
+
+可选的 RT-DETR 路径使用 BPU 编码器和 ONNX Runtime CPU 解码器。准备同一次导出的两个文件。编码器使用 640×640 NV12 输入和三组 NHWC 浮点输出，解码器使用 NCHW 的 p3、p4、p5。使用适配板端的 ARM64 ONNX Runtime SDK，确保运行时可找到对应的动态库。
+
+```bash
+cmake -S . -B build-rt -DYOLO_RTDETR=ON -DCMAKE_BUILD_TYPE=Release \
+  -DORT_INCLUDE_DIR="$ORT_ROOT/include" -DORT_LIBRARY="$ORT_ROOT/lib/libonnxruntime.so"
+cmake --build build-rt -j1
+build-rt/ultralytics_yolo_cpp --task detect --resize-type 0 --no-save \
+  --rtdetr-decoder decoder.onnx --score-thres 0.001 encoder.hbm image.jpg \
+  --benchmark --warmup 20 --runs 200 --rounds 3 --pipeline-streams 1 --opencv-threads all --json rt-1.json
+```
+
+X5 请传入对应的 .bin。双路测试需将并发数改成 2 并使用另一个输出文件。每路独立分配编码器和解码器，CPU 解码器使用两个算子内线程。端到端从内存中的 BGR 图像开始，包含缩放、NV12 转换、编码、特征复制与转置、CPU 解码、全局前 300 个查询与类别组合的选取以及坐标还原。此路径不做 NMS。单独的模型工具只能测到编码器。记录编码器和解码器的 SHA-256 以及 ONNX Runtime 版本。
+
+低内存板卡可在 COCO 评测命令上增加 `--capture-only`，将输出目录完整复制到主机，再从仓库根目录运行 `python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco score capture --root coco`。评分前会检查图像、标注及预测文件摘要。
