@@ -797,3 +797,18 @@ PYTHONPATH="$YOLO26_REID_SOURCE" python3 samples/vision/ultralytics_yolo/convers
 python3 samples/vision/ultralytics_yolo/conversion/export_dfl_obb.py \
   --weights yolo11n-obb.pt --output yolo11n-obb.bpu.onnx --imgsz 1024
 ```
+
+### X5 工具链 1.2.8
+
+X5 编译器最高支持 ONNX opset 11。对已核对的 opset 17 或 20 静态浮点输出图，
+请在导出环境执行下列转换，保留原图用于浮点基线评测。脚本处理常量分割、
+归约参数与 Softmax 轴，并使用三组固定种子输入检查所有输出。遇到未知算子
+或已存在的目标文件会停止。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/prepare_x5_onnx.py \
+  --source yolo26n-reid.bpu.onnx --output yolo26n-reid.x5.onnx
+```
+
+单图模型使用现有 X5 转换入口编译新文件。双目模型仍需配对校准。
+ONNX 校验通过后还需要完成编译与板端验证。

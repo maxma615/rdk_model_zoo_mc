@@ -850,3 +850,21 @@ pre-NMS predictions on a seeded tensor. This check does not measure DOTA AP.
 python3 samples/vision/ultralytics_yolo/conversion/export_dfl_obb.py \
   --weights yolo11n-obb.pt --output yolo11n-obb.bpu.onnx --imgsz 1024
 ```
+
+### X5 toolchain 1.2.8
+
+The X5 compiler accepts ONNX up to opset 11. For the audited 17/20
+static float heads, run the following in the export environment before
+copying the graph to the X5 compiler. Retain the source graph for the
+floating-point baseline. The adapter rewrites constant splits/reductions,
+handles Softmax axes and validates the outputs on three seeded inputs.
+It fails on unknown operations or an existing output path.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/prepare_x5_onnx.py \
+  --source yolo26n-reid.bpu.onnx --output yolo26n-reid.x5.onnx
+```
+
+Run the normal X5 mapper on the new file for single-image inputs. Stereo
+models still require paired calibration. A successful ONNX check alone
+does not establish compiler or board support.
