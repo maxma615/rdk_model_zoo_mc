@@ -25,3 +25,17 @@ class ProposalTest(unittest.TestCase):
             ids[0] = 1
             with self.assertRaises(ValueError):
                 list(fast.proposals(42, frame, (boxes, scores, ids, masks)))
+
+
+class PromptOrderTest(unittest.TestCase):
+    def test_permutation_rejected(self):
+        from types import SimpleNamespace
+        from samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt import ordered_categories
+
+        indices = list(range(1, 161, 2))
+        truth = SimpleNamespace(getCatIds=lambda: indices[::-1], cats={i: {"name": str(i)} for i in indices})
+        manifest = {"labels": list(map(str, indices))}
+        self.assertEqual(ordered_categories(truth, manifest), indices)
+        manifest["labels"].reverse()
+        with self.assertRaises(ValueError):
+            ordered_categories(truth, manifest)

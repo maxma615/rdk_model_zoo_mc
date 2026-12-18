@@ -23,17 +23,17 @@ from samples.vision.ultralytics_yolo.runtime.python.segment import (
 CONF, NMS = 0.25, 0.7
 
 
-def predictor(args):
+def predictor(args, classes=1, conf=CONF):
     size = args.size
-    keys = LTRBSegmentationContract(classes=1).required_roles
+    keys = LTRBSegmentationContract(classes=classes).required_roles
     names = json.loads(args.roles.read_text()) if args.roles else {k: k for k in keys}
     if set(names) != set(keys) or len(set(names.values())) != len(keys):
-        raise ValueError("Expected distinct FastSAM outputs")
-    contract = LTRBSegmentationContract(classes=1, output_roles=names)
+        raise ValueError("Expected distinct segmentation outputs")
+    contract = LTRBSegmentationContract(classes=classes, output_roles=names)
     if args.backend != "onnx":
-        return YOLO26Seg(YOLO26SegConfig(str(args.model), classes_num=1, input_shape=(size, size),
+        return YOLO26Seg(YOLO26SegConfig(str(args.model), classes_num=classes, input_shape=(size, size),
                          contract=contract, platform=resolve_platform(args.backend),
-                         score_thres=CONF, nms_thres=NMS)).predict
+                         score_thres=conf, nms_thres=NMS)).predict
     import onnxruntime as ort
 
     options = ort.SessionOptions()
@@ -41,13 +41,13 @@ def predictor(args):
     session = ort.InferenceSession(str(args.model), options, providers=["CPUExecutionProvider"])
     image, = session.get_inputs()
     if image.shape != [1, 3, size, size] or set(names.values()) != {o.name for o in session.get_outputs()}:
-        raise ValueError("Unexpected input size or FastSAM tensor names")
+        raise ValueError("Unexpected input size or segmentation tensor names")
 
     def predict(frame):
         canvas, transform = resize_with_transform(frame, (size, size))
         rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
         raw = session.run(list(names.values()), {image.name: rgb})
-        return decode_segmentation(dict(zip(names, raw)), contract, transform, CONF, NMS)
+        return decode_segmentation(dict(zip(names, raw)), contract, transform, conf, NMS)
     return predict
 
 
