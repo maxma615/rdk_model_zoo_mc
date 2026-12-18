@@ -467,7 +467,7 @@ void run_pose() {
 void run_semantic(bool chw) {
   install_input(640, 640);
   const int classes = chw ? 19 : 150;
-  output_metadata = {chw ? float_map(classes, 80, 80) : float_map(80, 80, classes)};
+  output_metadata.assign(1, chw ? float_map(classes, 80, 80) : float_map(80, 80, classes));
   fill_outputs = [&](hbDNNTensor *outputs, int count) {
     expect(count == 1);
     float *logits = tensor_data(outputs);
@@ -490,6 +490,29 @@ void run_semantic(bool chw) {
   expect(result.semantic_map[320] == classes - 1);
   expect(result.semantic_map.back() == classes - 1);
   expect(result.embedding.empty() && result.topk.empty());
+
+  // A class can win inside a cell without winning at any corner.
+  cv::Mat expected(640, 640, CV_8U, cv::Scalar(0)), best;
+  fill_outputs = [&](hbDNNTensor *outputs, int count) {
+    expect(count == 1);
+    float* logits = tensor_data(outputs);
+    cv::RNG rng(26);
+    for (int c = 0; c < classes; ++c) {
+      cv::Mat plane(80, 80, CV_32F), up;
+      rng.fill(plane, cv::RNG::UNIFORM, -3.f, 3.f);
+      if (c == classes - 1) plane.setTo(1.95f);
+      for (int i = 0; i < 6400; ++i)
+        logits[chw ? c * 6400 + i : i * classes + c] = plane.ptr<float>()[i];
+      cv::resize(plane, up, expected.size(), 0, 0, cv::INTER_LINEAR);
+      if (!c) up.copyTo(best);
+      else {
+        expected.setTo(c, up > best);
+        cv::max(best, up, best);
+      }
+    }
+  };
+  const auto tiled = model.predict(input).result;
+  expect(std::equal(tiled.semantic_map.begin(), tiled.semantic_map.end(), expected.ptr<uint8_t>()));
 }
 
 void run_classify() {

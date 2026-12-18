@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -68,6 +69,69 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
                      transform->shift_x, x_other, cv::BORDER_CONSTANT,
                      cv::Scalar::all(semantic ? 114 : 127));
   return result;
+}
+
+// At fixed 8x upsampling each destination pixel is a convex combination
+// of four neighboring logits. A class whose maximum in that cell is below
+// another class's minimum cannot win. Union candidates across a tile and
+// keep one low-resolution pixel of halo for the original bilinear kernel.
+void semantic_argmax(const std::vector<float>& logits, bool chw, int channels,
+                     std::vector<uint8_t>& output) {
+  cv::Mat hwc;
+  if (chw) {
+    cv::transpose(cv::Mat(channels, 6400, CV_32F, const_cast<float*>(logits.data())), hwc);
+  } else {
+    hwc = cv::Mat(6400, channels, CV_32F, const_cast<float*>(logits.data()));
+  }
+  output.assign(640 * 640, 0);
+  cv::Mat labels(640, 640, CV_8U, output.data());
+  cv::parallel_for_(cv::Range(0, 100), [&](const cv::Range& range) {
+    cv::Mat best, scores, mask, plane;
+    for (int tile = range.start; tile < range.end; ++tile) {
+      const int x = (tile % 10) * 8, y = (tile / 10) * 8;
+      const int x0 = std::max(0, x - 1), y0 = std::max(0, y - 1);
+      const int x1 = std::min(80, x + 9), y1 = std::min(80, y + 9);
+      bool candidate[150] = {};
+      for (int row = y0; row < y1 - 1; ++row) {
+        for (int col = x0; col < x1 - 1; ++col) {
+          const float* a = hwc.ptr<float>(row * 80 + col);
+          const float* b = a + 80 * channels;
+          float lower = -std::numeric_limits<float>::infinity();
+          float upper[150];
+          for (int c = 0; c < channels; ++c) {
+            const float lo = std::min(std::min(a[c], a[c + channels]), std::min(b[c], b[c + channels]));
+            lower = std::max(lower, lo);
+            upper[c] = std::max(std::max(a[c], a[c + channels]), std::max(b[c], b[c + channels]));
+          }
+          // Keep near ties even when the two interpolation passes round.
+          lower -= 1e-6f * std::max(1.f, std::abs(lower));
+          for (int c = 0; c < channels; ++c) candidate[c] |= upper[c] >= lower;
+        }
+      }
+      plane.create(y1 - y0, x1 - x0, CV_32F);
+      cv::Mat dst = labels(cv::Rect(x * 8, y * 8, 64, 64));
+      const cv::Rect core((x - x0) * 8, (y - y0) * 8, 64, 64);
+      bool first = true;
+      for (int c = 0; c < channels; ++c) {
+        if (!candidate[c]) continue;
+        for (int row = y0; row < y1; ++row) {
+          float* p = plane.ptr<float>(row - y0);
+          for (int col = x0; col < x1; ++col)
+            p[col - x0] = hwc.ptr<float>(row * 80 + col)[c];
+        }
+        cv::resize(plane, scores, cv::Size(), 8, 8, cv::INTER_LINEAR);
+        if (first) {
+          scores(core).copyTo(best);
+          dst.setTo(c);
+          first = false;
+        } else {
+          cv::compare(scores(core), best, mask, cv::CMP_GT);
+          dst.setTo(c, mask);
+          cv::max(best, scores(core), best);
+        }
+      }
+    }
+  });
 }
 
 }  // namespace
@@ -240,21 +304,7 @@ YoloClassify::Result YoloClassify::postprocess(const RawResult& raw) const {
   if (impl_->cfg.semantic) {
     const auto logits = copy_float_output(raw.output_bytes.data(), raw.output_bytes.size(),
                                           impl_->dense_plan);
-    result.semantic_map.assign(640 * 640, 0);
-    cv::Mat labels(640, 640, CV_8U, result.semantic_map.data());
-    cv::Mat best, scores, mask, plane(80, 80, CV_32F);
-    for (int c = 0; c < impl_->channels; ++c) {
-      for (int i = 0; i < 80 * 80; ++i)
-        plane.ptr<float>()[i] = logits[impl_->channels_first ? c * 6400 + i : i * impl_->channels + c];
-      cv::resize(plane, scores, cv::Size(640, 640), 0, 0, cv::INTER_LINEAR);
-      if (!c) {
-        scores.copyTo(best);
-      } else {
-        cv::compare(scores, best, mask, cv::CMP_GT);
-        labels.setTo(c, mask);
-        cv::max(best, scores, best);
-      }
-    }
+    semantic_argmax(logits, impl_->channels_first, impl_->channels, result.semantic_map);
     return result;
   }
   if (impl_->cfg.reid) {

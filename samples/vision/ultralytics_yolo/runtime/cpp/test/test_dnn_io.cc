@@ -286,7 +286,7 @@ int main() {
                        : hbDNNTensorShape{4, {1, 4, 6, 3}};
     d.alignedShape = d.validShape;
     d.alignedByteSize = 36;
-    metadata = {d};
+    metadata.assign(1, d);
     p = plan();
     expect(p.protocol == yolo::InputProtocol::kPackedNv12);
     {
