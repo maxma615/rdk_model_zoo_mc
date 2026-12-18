@@ -1,5 +1,5 @@
 model_parameters:
-  onnx_model: ./export/image_encoder.onnx
+  onnx_model: ./export/image.onnx
   output_model_file_prefix: clip_datacomp_b32_image_nashp_int16_20261218_o1
   march: nash-p
   working_dir: ./compiled/image
