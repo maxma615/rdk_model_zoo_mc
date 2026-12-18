@@ -33,6 +33,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "proposal_mask.hpp"
 #include "yolo.hpp"
 
 namespace yolo {
@@ -334,16 +335,15 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
     cv::Mat mce_mat(kMces, 1, CV_32F,
                     const_cast<float*>(det.mask_coeffs.data()));
-    cv::Mat mask_flat = proto_mat * mce_mat;
-    cv::Mat mask_low_res = mask_flat.reshape(1, proto_h);
-
-    cv::Mat sigmoid_mask;
-    cv::exp(-mask_low_res, sigmoid_mask);
-    sigmoid_mask = 1.0 / (1.0 + sigmoid_mask);
-
     cv::Mat resized_mask;
-    cv::resize(sigmoid_mask, resized_mask, cv::Size(input_w, input_h), 0, 0,
-               cv::INTER_LINEAR);
+    if (!proposals) {
+      cv::Mat mask_flat = proto_mat * mce_mat;
+      cv::Mat sigmoid_mask;
+      cv::exp(-mask_flat.reshape(1, proto_h), sigmoid_mask);
+      sigmoid_mask = 1.0 / (1.0 + sigmoid_mask);
+      cv::resize(sigmoid_mask, resized_mask, cv::Size(input_w, input_h), 0, 0,
+                 cv::INTER_LINEAR);
+    }
 
     int frame_w = input_w, frame_h = input_h;
     if (proposals) {
@@ -358,10 +358,8 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
       const int right = int(std::ceil(std::clamp(det.x2, 0.f, float(input_w))));
       const int top = int(std::ceil(std::clamp(det.y1, 0.f, float(input_h))));
       const int bottom = int(std::ceil(std::clamp(det.y2, 0.f, float(input_h))));
-      if (left) resized_mask.colRange(0, left).setTo(0);
-      if (right < input_w) resized_mask.colRange(right, input_w).setTo(0);
-      if (top) resized_mask.rowRange(0, top).setTo(0);
-      if (bottom < input_h) resized_mask.rowRange(bottom, input_h).setTo(0);
+      resized_mask = proposal_mask(proto_mat, mce_mat, cv::Size(input_w, input_h),
+                                   cv::Rect(left, top, right - left, bottom - top));
       frame_w = raw.source_cols;
       frame_h = raw.source_rows;
       const cv::Mat content = resized_mask(cv::Rect(t.shift_x, t.shift_y, rw, rh));
@@ -373,11 +371,6 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
       out.x2 = std::clamp((det.x2 - t.shift_x) / t.scale_x, 0.f, float(frame_w));
       out.y2 = std::clamp((det.y2 - t.shift_y) / t.scale_y, 0.f, float(frame_h));
     }
-    cv::Mat binary_mask;
-    cv::threshold(resized_mask, binary_mask, impl_->cfg.mask_threshold, 1.0,
-                  cv::THRESH_BINARY);
-    binary_mask.convertTo(binary_mask, CV_8U, 255);
-
     const int x1 = std::max(0.0, static_cast<double>(out.x1));
     const int y1 = std::max(0.0, static_cast<double>(out.y1));
     const int x2 = std::min(static_cast<double>(frame_w),
@@ -391,13 +384,13 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     if (mask_w <= 0 || mask_h <= 0) continue;
 
     cv::Rect roi(x1, y1, mask_w, mask_h);
-    cv::Mat roi_mask = binary_mask(roi);
+    cv::Mat roi_mask;
+    cv::compare(resized_mask(roi), impl_->cfg.mask_threshold, roi_mask, cv::CMP_GT);
     out.mask.x = x1;
     out.mask.y = y1;
     out.mask.rows = mask_h;
     out.mask.cols = mask_w;
-    // The crop is a view into the full-frame mask: its rows are spaced by
-    // the frame width, so copy row by row into the owned plane.
+    // Keep only the thresholded crop in the owned result.
     out.mask.bytes.resize(static_cast<size_t>(mask_h) * mask_w);
     for (int row = 0; row < mask_h; ++row) {
       std::memcpy(&out.mask.bytes[static_cast<size_t>(row) * mask_w],

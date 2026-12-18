@@ -21,6 +21,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "proposal_mask.hpp"
 #include "stereo.hpp"
 #include "yolo.hpp"
 
@@ -706,7 +707,31 @@ void run_obb() {
 
 }  // namespace
 
+void test_proposal_mask() {
+  cv::RNG rng(26);
+  for (int side : {640, 1024}) {
+    cv::Mat proto(side * side / 16, 32, CV_32F), weights(32, 1, CV_32F);
+    rng.fill(proto, cv::RNG::UNIFORM, -1., 1.);
+    rng.fill(weights, cv::RNG::UNIFORM, -1., 1.);
+    const cv::Mat flat = proto * weights;
+    cv::Mat probabilities, full;
+    cv::exp(-flat.reshape(1, side / 4), probabilities);
+    probabilities = 1.0 / (1.0 + probabilities);
+    cv::resize(probabilities, full, cv::Size(side, side), 0, 0, cv::INTER_LINEAR);
+    for (const cv::Rect& rect : {cv::Rect(0, 0, 1, 1), cv::Rect(1, 9, 17, 27),
+                                 cv::Rect(side - 51, side - 31, 51, 31),
+                                 cv::Rect(0, 0, side, side), cv::Rect()}) {
+      cv::Mat expected = cv::Mat::zeros(full.size(), CV_32F);
+      if (!rect.empty()) full(rect).copyTo(expected(rect));
+      const auto actual = yolo::proposal_mask(proto, weights, full.size(), rect);
+      expect(cv::norm(actual, expected, cv::NORM_INF) < 1e-5);
+      expect(cv::countNonZero((actual > .5f) != (expected > .5f)) == 0);
+    }
+  }
+}
+
 int main() {
+  test_proposal_mask();
   try {
     const cv::Mat left(375, 1242, CV_8UC3, cv::Scalar(1, 2, 3));
     const cv::Mat right(375, 1242, CV_8UC3, cv::Scalar(4, 5, 6));
