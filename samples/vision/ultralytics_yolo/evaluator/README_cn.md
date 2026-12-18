@@ -1941,3 +1941,17 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE D
 生成 COCO-Text 4,927 张和 HierText 1,724 张验证图、可辨识单词标注及摘要。
 图像可能通过硬链接共享，请保持源目录和输出目录只读。验证图不可用于校准。
 此步骤只准备数据，未计算检测精度。
+
+### KITTI Chen 双目 3D 检测
+
+使用转换说明中指定的 S3D 源码和 84 通道模型。开发调试使用 dev 的 540 对图，
+最终评测使用 test 的 3,769 对图，训练和校准均不得使用 test。
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_s3d.py \
+  --root /datasets/kitti-stereo-chen --model /models/yolo26n-s3d.full.onnx \
+  --split test --output /results/yolo26n-s3d-test-cpu.json
+```
+
+评测使用上游 3D 验证器和权重对应的对数深度分箱。摘要按顺序覆盖左右图、
+相机标定和标注，样本数按图像对计算。

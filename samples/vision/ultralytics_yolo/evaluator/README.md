@@ -1954,3 +1954,19 @@ The destination must be new. It contains 4,927 COCO-Text and 1,724 HierText
 validation images, legible word polygons and a validation digest. Images
 may be hard-linked. Keep both directories immutable. Exclude these images
 from calibration. No detection metrics are computed by this step.
+
+### Stereo 3D detection on KITTI Chen
+
+Use the S3D checkout pinned in the conversion README and the 84-channel
+adapter output. Keep train, dev and test disjoint. Use dev for engineering
+checks and reserve test for the final 3,769-pair evaluation.
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_s3d.py \
+  --root /datasets/kitti-stereo-chen --model /models/yolo26n-s3d.full.onnx \
+  --split test --output /results/yolo26n-s3d-test-cpu.json
+```
+
+The evaluator uses the upstream 3D validator with checkpoint-specific log-depth
+bins. It hashes the ordered stereo pairs, camera calibration and labels. The
+image count refers to pairs. The 540-pair dev split is never a test result.
