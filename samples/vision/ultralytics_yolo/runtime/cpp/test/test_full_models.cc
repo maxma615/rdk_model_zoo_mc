@@ -320,17 +320,18 @@ cv::Mat expected_binary_mask() {
   return binary_mask;
 }
 
-void run_segment() {
+void run_segment(int classes) {
+  const int label = classes == 1 ? 0 : 5;
   install_input(640, 640);
-  install_stride_outputs(80, 32, true);
+  install_stride_outputs(classes, 32, true);
   const int base = infer_calls.load();
   fill_outputs = [&](hbDNNTensor *outputs, int count) {
     fill_negative(outputs, count);
-    const int cls = output_index(outputs, count, kGrid8, kGrid8, 80);
+    const int cls = output_index(outputs, count, kGrid8, kGrid8, classes);
     const int box = output_index(outputs, count, kGrid8, kGrid8, 4);
     const int mce = output_index(outputs, count, kGrid8, kGrid8, 32);
     const int proto = output_index(outputs, count, 160, 160, 32);
-    tensor_data(outputs + cls)[kAnchor * 80 + 5] = scenario_logit(base);
+    tensor_data(outputs + cls)[kAnchor * classes + label] = scenario_logit(base);
     float *ltrb = tensor_data(outputs + box) + kAnchor * 4;
     ltrb[0] = ltrb[1] = ltrb[2] = ltrb[3] = 2.0f;
     float *coefficients = tensor_data(outputs + mce) + kAnchor * 32;
@@ -343,6 +344,7 @@ void run_segment() {
 
   yolo::YoloSegment::Config config;
   config.model_path = "segment-fixture.bin";
+  config.classes = classes;
   yolo::YoloSegment model(config);
 
   yolo::YoloSegment::Input input{constant_bgr(640, 640), 640, 640};
@@ -350,7 +352,7 @@ void run_segment() {
   const yolo::YoloSegment::RawResult raw_first = model.infer(prepared);
   const yolo::YoloSegment::Result first = model.postprocess(raw_first);
   expect(first.detections.size() == 1);
-  expect(first.detections[0].class_id == 5);
+  expect(first.detections[0].class_id == label);
   expect(near_value(first.detections[0].score, kSigmoid4));
   check_box(first.detections[0].x1, first.detections[0].y1,
             first.detections[0].x2, first.detections[0].y2);
@@ -407,6 +409,15 @@ void run_segment() {
   expect(prediction.result.detections.size() == 1);
   expect(prediction.result.detections[0].mask.bytes == mask.bytes);
   expect(near_value(prediction.result.detections[0].score, kSigmoid5));
+  if (classes == 1) {
+    const auto wide = model.predict({constant_bgr(321, 640), 321, 640});
+    expect(wide.model_rows == 321 && wide.model_cols == 640);
+    expect(wide.result.detections.size() == 1);
+    const auto &box = wide.result.detections.front();
+    expect(box.mask.x == 308 && box.mask.y == 149);
+    expect(box.mask.cols == 32 && box.mask.rows == 32);
+    expect(box.mask.bytes == mask.bytes);
+  }
 }
 
 void run_pose() {
@@ -713,7 +724,8 @@ int main() {
       throw std::runtime_error("Accepted mismatched stereo views");
     } catch (const std::invalid_argument &) {}
     run_detect();
-    run_segment();
+    run_segment(80);
+    run_segment(1);
     run_pose();
     run_classify();
     run_semantic(true);

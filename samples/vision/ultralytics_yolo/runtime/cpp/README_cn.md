@@ -338,3 +338,17 @@ done
 ```
 
 计时从内存中的两张 BGR 图开始，到生成三维框结束，包含图像变换、数据传输、推理、NMS、深度融合与朝向解码。每路独立加载模型，每轮预热 20 对后计时 200 对，共 3 轮。吞吐单位为图像对每秒。双路内存不足时须记录失败，不能用单路结果推算。
+
+### FastSAM 掩码提议
+
+本地转换的 FastSAM-s（640）和 FastSAM-x（1024）使用十个输出头。设置
+`--task segment --classes 1` 后，三个单通道分数图分别与对应尺度的直接
+LTRB 和掩码系数匹配。解码时先移除填充，再将掩码概率还原到原图尺寸并二值化。
+原有 80 类路径保持模型输入坐标。
+
+```bash
+./build/ultralytics_yolo_cpp --task segment --classes 1 --score-thres 0.25 --nms-thres 0.7 "$MODEL" "$IMAGE" proposals.jpg
+```
+
+测速范围为无提示的掩码生成，不含提示筛选。单路和双路使用相同的类别数和阈值。
+[FastSAM 评测](../../evaluator/README_cn.md#fastsam)合并 COCO 类别，每张图最多评估 100 个候选。
