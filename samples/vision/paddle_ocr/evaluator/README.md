@@ -147,3 +147,24 @@ python -m samples.vision.paddle_ocr.evaluator.eval_v6_rec --data iiit5k \
 ```
 
 Use the same test.json and test directory on the target. Supply its compiled model, a fresh output path and the matching backend. Recognition uses aspect-preserving BGR resize to height 48 and width up to 320, normalization to [-1,1] and right zero padding. The 100 calibration crops come from the 2,000 training words. Score all 3,000 test words with greedy CTC and no lexicon. Report exact match and Unicode casefold match without stripping whitespace or punctuation. Match the input tensor digest before comparing host and board metrics. This measures recognition on provided crops only.
+
+### PP-LCNet x0.25 text line orientation
+
+Use the [Ultralytics weight](https://github.com/ultralytics/assets/releases/download/v8.4.0/PP-LCNet_x0_25_textline_ori.onnx)
+and [Paddle preprocessing parameters](https://huggingface.co/PaddlePaddle/PP-LCNet_x0_25_textline_ori/blob/main/inference.yml).
+Run from the repository root with the prepared IIIT5K directory and onnxslim 0.1.101.
+Use fresh output directories.
+
+```bash
+module=samples.vision.paddle_ocr.evaluator.textline_orientation
+python3 -m "$module" freeze --data iiit5k --model PP-LCNet_x0_25_textline_ori.onnx --output ori
+python3 -m "$module" evaluate --data iiit5k --model ori/model.onnx --output float-s
+python3 -m "$module" evaluate --data iiit5k --model ori/ori-x5.onnx --output float-x5
+```
+
+The first 50 training crops and their 180° copies provide 100 calibration inputs.
+Use the matching conversion/recipes/pplcnet-ori-*.yaml with the target graph mounted as model.onnx
+and the generated calibration directory. For board evaluation supply the compiled file and
+`--backend x5`, `s100`, `s100p` or `s600`. Compare tensor hashes before comparing accuracy.
+This derived test assumes each original of 3,000 test words is upright and scores each original
+and its rotated copy separately. It measures binary orientation on 6,000 correlated inputs.

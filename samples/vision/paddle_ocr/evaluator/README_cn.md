@@ -137,3 +137,7 @@ python -m samples.vision.paddle_ocr.evaluator.eval_v6_rec --data iiit5k \
 ```
 
 板端使用相同的 test.json 和 test 目录，替换模型、后端和输出目录。BGR 输入按比例缩放至高 48，宽最多 320，归一化到 [-1,1] 后在右侧补零。校准从 2,000 张训练图中取 100 张。全量评测使用 3,000 张测试图，采用 CTC 贪心解码，禁用词典纠错。分别统计整词精确匹配和 Unicode casefold 后的匹配率，保留空格和标点。对比浮点和板端结果前核对输入张量摘要。本项仅评估已裁剪单词的识别能力。
+
+### PP-LCNet x0.25 文本行方向
+
+[运行命令和权重](README.md#pp-lcnet-x025-text-line-orientation)。使用 IIIT5K 前 50 张训练图及 180° 副本校准。按板卡选用 conversion/recipes/pplcnet-ori-*.yaml，X5 使用 ori-x5.onnx，其余使用 model.onnx，编译时统一挂载为 model.onnx。板端传入对应制品和 --backend。核对输入张量摘要后再比较精度。派生测试假设 3,000 张原图均为正向，每张另生成一个旋转副本，分别报告两个方向与合计 6,000 次预测的准确率。
