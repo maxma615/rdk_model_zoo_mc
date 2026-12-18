@@ -279,7 +279,7 @@ void print_usage(const char* program) {
       << "  --angle-sign VALUE   OBB angle convention (default: 1)\n"
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
-      << "  --resize-type 0|1    0=resize, 1=letterbox (default: 1)\n"
+      << "  --resize-type 0|1|2  0=resize, 1=letterbox (default), 2=center square (classify)\n"
       << "  --max-det N          Post-NMS limit for detect, segment and obb (default: unlimited)\n"
       << "  --topk N             Classification Top-K (default: 5)\n"
       << "  --kpt-conf-thres VALUE\n"
@@ -452,8 +452,9 @@ Options parse_options(int argc, char** argv) {
     throw std::runtime_error("--head must be auto, dfl, ltrb or v5-v7");
   if (options.head == "v5-v7" && (options.task != "detect" || options.resize_type != 0))
     throw std::invalid_argument("v5-v7 requires --task detect --resize-type 0");
-  if (options.resize_type != 0 && options.resize_type != 1)
-    throw std::runtime_error("--resize-type must be 0 or 1");
+  if (options.resize_type != 0 && options.resize_type != 1 &&
+      !(options.task == "classify" && options.resize_type == 2))
+    throw std::runtime_error("--resize-type must be 0 or 1, or 2 for classify");
   if (options.max_det && options.task != "detect" && options.task != "segment" &&
       options.task != "obb")
     throw std::invalid_argument("--max-det requires detect, segment or obb");

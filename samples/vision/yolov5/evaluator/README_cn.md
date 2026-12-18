@@ -218,3 +218,17 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 ### YOLOv5 v7.0 S 系列 COCO 全量验证
 
 [浮点与板端命令](README.md#coco-val2017-for-the-yolov5-v70-s-series-conversion)。使用全部 5,000 张验证图、80 类、640 × 640 最近邻拉伸及三个 float32 输出头。按 S 系列规则解码，置信度 0.001，分类别 NMS 0.70，每图最多保留 100 个框。历史 X5 OpenCV NMS 和 S 系列 672 输入采用独立协议。
+
+## YOLOv5 v7.0 图像分类
+
+在仓库根目录运行，使用干净的上游 v7.0 源码及 n/s/m/l/x 官方分类权重。
+导出时对照 PyTorch，X5 使用 opset 11，S100/S100P/S600 使用 17。
+输入为 RGB 除以 255，图内执行 ImageNet 标准化。校准图先居中裁最大正方形，
+线性缩放至 224，再使用 stretch。C++ 原图测速使用 `--task classify --resize-type 2`。
+评测目录包含 manifest.json 和 images/类别/文件名.jpeg，逐张校验 MatchedFrequency
+测试集摘要。板端评测时将 onnx 改为平台名，指定编译后的模型和新输出文件。
+
+```bash
+python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
+python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
+```

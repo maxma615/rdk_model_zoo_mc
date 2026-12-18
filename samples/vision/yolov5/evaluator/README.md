@@ -268,3 +268,20 @@ The evaluation requires 5,000 images, 80 categories, nearest-neighbor stretch to
 640 × 640 and float32 heads at strides 8, 16 and 32. It uses the S decoder,
 score 0.001, class-wise NMS at 0.70 and 100 predictions per image. Historical X5
 OpenCV NMS and S 672-pixel profiles have separate protocols.
+
+## YOLOv5 v7.0 ImageNet classification
+
+Run from the repository root with a clean upstream v7.0 checkout and original
+n/s/m/l/x classification checkpoints. Export checks both opsets against PyTorch.
+Use opset 11 on X5 and 17 on S100/S100P/S600. The graph accepts RGB divided
+by 255 and includes ImageNet normalization. Center-crop the largest square
+before linear resize to 224 for calibration and use stretch on those crops.
+Use C++ `--task classify --resize-type 2` for original images.
+The evaluator checks every JPEG against the MatchedFrequency test manifest
+(`manifest.json` alongside `images/<class>/<file>.jpeg`). For board evaluation
+replace onnx with the platform and supply its compiled model and a new output.
+
+```bash
+python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
+python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
+```
