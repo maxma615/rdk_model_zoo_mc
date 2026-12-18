@@ -51,7 +51,7 @@ def float_predictor(model):
     return predict
 
 
-def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, capture_only=False):
+def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, v5_p6=False, capture_only=False):
     from pycocotools.coco import COCO
 
     annotation = root / "annotations/instances_val2017.json"
@@ -60,11 +60,11 @@ def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, capture_onl
     images = sorted(truth.getImgIds())
     if len(images) != 5000 or len(categories) != 80:
         raise ValueError("Expected all 5000 COCO val2017 images and 80 classes")
-    if v5_s:
+    if v5_s or v5_p6:
         if decoder is not None:
             raise ValueError("A YOLOv5 graph cannot use an RT-DETR decoder")
         from samples.vision.yolov5.evaluator.v7_predictor import predictor
-        predict = predictor(model, backend, SCORE, NMS)
+        predict = predictor(model, backend, SCORE, NMS, p6=v5_p6)
     elif decoder is not None:
         from samples.vision.ultralytics_yolo.runtime.python.rtdetr import predictor
         predict = predictor(model, decoder, backend, SCORE)
@@ -104,8 +104,10 @@ def evaluate(model, root, backend, out, decoder=None, *, v5_s=False, capture_onl
                    annotation_sha256=hashlib.sha256(annotation.read_bytes()).hexdigest(),
                    model_sha256=file_digest(model), backend=backend,
                    score_threshold=SCORE, nms_threshold=NMS)
-    if v5_s:
+    if v5_s or v5_p6:
         receipt.update(head="yolov5-v7-raw-f32", resize="stretch-nearest", max_det=100, classwise=True)
+    if v5_p6:
+        receipt.update(input_side=1280, strides=[8, 16, 32, 64])
     if decoder is not None:
         receipt.pop("nms_threshold")
         receipt.update(decoder_sha256=hashlib.sha256(decoder.read_bytes()).hexdigest(),
@@ -173,7 +175,9 @@ if __name__ == "__main__":
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--rtdetr-decoder", type=Path, help="RT-DETR decoder ONNX paired with --model encoder")
-    parser.add_argument("--v5-s", action="store_true", help="YOLOv5 v7 S-series raw-F32 class-wise NMS")
+    heads = parser.add_mutually_exclusive_group()
+    heads.add_argument("--v5-p6", action="store_true", help="YOLOv5 v7 P6 raw F32 at 1280")
+    heads.add_argument("--v5-s", action="store_true", help="YOLOv5 v7 S-series raw-F32 class-wise NMS")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.backend, args.output_dir, args.rtdetr_decoder, v5_s=args.v5_s,
+    evaluate(args.model, args.root, args.backend, args.output_dir, args.rtdetr_decoder, v5_s=args.v5_s, v5_p6=args.v5_p6,
              capture_only=args.capture_only)

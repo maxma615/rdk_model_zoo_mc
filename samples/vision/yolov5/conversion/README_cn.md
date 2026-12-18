@@ -561,6 +561,7 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
 
+
 ## YOLOv5 v7.0 图像分类
 
 在仓库根目录运行，使用干净的上游 v7.0 源码及 n/s/m/l/x 官方分类权重。
@@ -585,3 +586,21 @@ python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx 
 ```
 
 使用 opset 11、640 方形输入、等比居中填充 114、RGB 除以 255、NV12 板端输入及浮点 NHWC 输出。三个尺度各有三个 117 通道锚框，第四路是 160×160×32 掩码原型。板端使用编译产物和原清单，将 --backend 改为 x5、s100、s100p 或 s600，加 --capture-only。将结果目录复制到主机后运行 `python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score DIRECTORY --root coco`。Ultralytics C++ 使用 --task segment --score-thres 0.001 --nms-thres 0.6 --resize-type 1。v7 按类别执行 NMS，每张最多保留 300 个实例。
+
+## YOLOv5 v7.0 P6 检测
+
+n6、s6、m6、l6、x6 使用 v7.0 原版锚框权重。四路 NHWC 输出步长为 8、16、32、64。
+导出时检查源码提交、权重摘要、锚框和原始输出。校准图清单按种子 42 选取 200 张图，
+每项记录文件名和 SHA-256。各命令使用新目录，1280 输入需要重新生成校准张量。
+
+```bash
+python prepare_native.py calibrate --side 1280 --images "$IMAGES" --output cal1280
+python prepare_native.py export --variant n6-v7.0 --source "$V7_REPO" \
+  --checkpoint "$WEIGHTS/yolov5n6.pt" --calibration cal1280 --output n6 --disable-mkldnn
+python prepare_s.py calibrate --source-manifest cal1280/calibration-manifest.json --output cal1280s
+```
+
+X5 配置使用未归一化的 RGB 浮点校准张量。S 系列使用归一化 NCHW 数组，
+执行 `prepare_s.py configure` 时指定相同变体。共享 COCO 评测器使用 `--v5-p6`，
+统一 C++ 运行时使用 `--task detect --head v5-v7 --resize-type 0 --score-thres 0.001
+--nms-thres 0.7 --max-det 100`。两条路径均使用最近邻拉伸。部署前需核对编译后输出形状及精度。

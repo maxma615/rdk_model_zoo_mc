@@ -561,6 +561,7 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
 
+
 ## YOLOv5 v7.0 ImageNet classification
 
 Run from the repository root with a clean upstream v7.0 checkout and original
@@ -588,3 +589,24 @@ python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx 
 ```
 
 Use opset 11, 640-square RGB divided by 255, centred letterboxing with padding 114, NV12 input and float NHWC output. Each of the three stride levels packs three 117-channel anchors. The fourth output is a 160×160×32 prototype. For board capture use the compiled model, the same manifest and --backend x5, s100, s100p or s600 with --capture-only. Copy the result directory to the host and run `python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score DIRECTORY --root coco`. Use the Ultralytics C++ runner with --task segment --score-thres 0.001 --nms-thres 0.6 --resize-type 1. The v7 path uses class-wise NMS and up to 300 instances per image.
+
+## YOLOv5 v7.0 P6 detection
+
+Use the original v7.0 checkpoints for n6, s6, m6, l6 and x6. These anchor-based weights
+use four NHWC heads at strides 8, 16, 32 and 64. The exporter checks the source commit,
+checkpoint digest, anchors and raw logits. A 640 calibration set cannot be reused.
+Use a fresh output directory per command. The image manifest contains 200 entries
+with name and SHA-256, selected with seed 42.
+
+```bash
+python prepare_native.py calibrate --side 1280 --images "$IMAGES" --output cal1280
+python prepare_native.py export --variant n6-v7.0 --source "$V7_REPO" \
+  --checkpoint "$WEIGHTS/yolov5n6.pt" --calibration cal1280 --output n6 --disable-mkldnn
+python prepare_s.py calibrate --source-manifest cal1280/calibration-manifest.json --output cal1280s
+```
+
+The generated X5 config uses raw RGB floats. S-series calibration uses normalized NCHW
+arrays and the same variant in `prepare_s.py configure`. Run the shared COCO evaluator
+with `--v5-p6`. For the unified C++ runtime use `--task detect --head v5-v7 --resize-type 0
+--score-thres 0.001 --nms-thres 0.7 --max-det 100`. Use nearest-neighbor stretch on
+both paths. Check compiled output shapes and numerical accuracy before deployment.
