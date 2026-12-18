@@ -42,6 +42,20 @@ python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_sem.py \
   --model /models/yolo26n-sem-ade20k.onnx --output ade20k-n-fp32.json
 ```
 
+### YOLO26-ReID 的 Market-1501 基准
+
+使用原始动态 ONNX 和 CPU 版 ONNX Runtime，另需 NumPy、OpenCV。
+`query` 下需有 3368 张查询图，`bounding_box_test` 排除 PID 为 -1 的图片后需有 15913 张。
+按 RGB 浮点值归一化到 [0, 1] 后双线性缩放到 448 × 448。
+复用 OSNet 的检索评测，L2 归一化后计算平方欧氏距离，排除同人同相机，不重排。
+新建输出目录存放特征和百分制 Rank-1、mAP。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
+  --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
+  --output-dir results/market-n
+```
+
 <a id="directory"></a>
 ## 目录结构
 
@@ -55,6 +69,7 @@ evaluator/
 ├── eval_yolo_det.py  # Python 脚本
 ├── eval_yolo_obb.py  # Python 脚本
 ├── eval_yolo_pose.py  # Python 脚本
+├── eval_yolo_reid.py  # Market-1501
 ├── eval_yolo_sem.py  # 语义分割 ONNX 评测
 └── eval_yolo_seg.py  # Python 脚本
 ```

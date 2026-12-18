@@ -43,6 +43,21 @@ python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_sem.py \
   --model /models/yolo26n-sem-ade20k.onnx --output ade20k-n-fp32.json
 ```
 
+### Market-1501 reference for YOLO26-ReID
+
+Use the original dynamic ONNX, CPU ONNX Runtime, NumPy and OpenCV. The split
+requires 3,368 images in `query` and 15,913 images in `bounding_box_test` after
+excluding PID -1. Scale RGB floats to [0, 1] and bilinearly resize to 448 × 448.
+The OSNet retrieval metric uses L2-normalized squared Euclidean distance,
+excludes same-person same-camera matches and skips reranking. A new output
+directory stores features and Rank-1 and mAP percentages.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
+  --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
+  --output-dir results/market-n
+```
+
 <a id="directory"></a>
 ## Directory structure
 
@@ -56,6 +71,7 @@ evaluator/
 ├── eval_yolo_det.py  # Python script
 ├── eval_yolo_obb.py  # Python script
 ├── eval_yolo_pose.py  # Python script
+├── eval_yolo_reid.py  # Market-1501
 ├── eval_yolo_sem.py  # Semantic ONNX validation
 └── eval_yolo_seg.py  # Python script
 ```

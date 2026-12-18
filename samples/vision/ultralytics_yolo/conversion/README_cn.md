@@ -190,6 +190,15 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 的 cls/seg/pose/obb 导出器不支持 `--require-local`；请在运行前自行确认上述绝对路径存在，不能把该参数传给它们。
 
+YOLO26-ReID 使用官方动态 ONNX。安装 onnx、onnxslim、onnxruntime 和 NumPy。
+脚本固定输入为 [1, 3, 448, 448]，提取 L2 归一化之前的 512 维向量。
+推理后在主机做 L2 归一化。写文件前用三组固定随机输入比较原始输出与归一化后的结果。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_bpu.py \
+  --source /models/yolo26n-reid.onnx --output /models/yolo26n-reid.bpu.onnx
+```
+
 单类别 YOLO26-Text 文字检测使用以下 OBB 导出命令。分数和角度输出都是单通道，
 需保留 `cls_8`、`box_8`、`angle_8` 及步幅 16、32 对应的九个名称。
 编译后应核对实际输出名与角色映射，不能只靠形状区分。

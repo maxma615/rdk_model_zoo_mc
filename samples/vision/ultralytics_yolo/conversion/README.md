@@ -203,6 +203,16 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 cls/seg/pose/obb exporters do not accept `--require-local`. Check that the absolute checkpoint paths exist before running; do not pass that flag to these four scripts.
 
+Use the dynamic YOLO26-ReID ONNX encoder with onnx, onnxslim, onnxruntime
+and NumPy. The adapter fixes the input at [1, 3, 448, 448] and extracts the
+512 features before L2 normalization. Normalize on the host after inference.
+Three seeded inputs check the normalized vectors against the original before saving.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_bpu.py \
+  --source /models/yolo26n-reid.onnx --output /models/yolo26n-reid.bpu.onnx
+```
+
 For the single-class YOLO26-Text detector, use the OBB exporter below. Its
 score and angle tensors both have one channel, so preserve the nine names
 `cls_8`, `box_8`, `angle_8` and their stride-16 and stride-32 counterparts.
