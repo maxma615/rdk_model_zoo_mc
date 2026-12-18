@@ -274,7 +274,7 @@ void print_usage(const char* program) {
 #ifdef YOLO_RTDETR
       << "  --rtdetr-decoder FILE  detect with 640x640 stretch and CPU decoder\n"
 #endif
-      << "  --head auto|dfl|ltrb|v5-v7\n"
+      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -459,8 +459,10 @@ Options parse_options(int argc, char** argv) {
        options.output_path.substr(options.output_path.size() - 4) != ".png"))
     throw std::runtime_error("Semantic class IDs require a lossless .png output");
   if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
-      options.head != "v5-v7")
-    throw std::runtime_error("--head must be auto, dfl, ltrb or v5-v7");
+      options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7")
+    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6 or v5-v7");
+  if ((options.head == "ltrb-tiny" || options.head == "ltrb-p6") && options.task != "detect")
+    throw std::invalid_argument("LTRB pyramid requires --task detect");
   if (options.head == "v5-v7" && (options.task != "detect" || options.resize_type != 0))
     throw std::invalid_argument("v5-v7 requires --task detect --resize-type 0");
   if (options.resize_type != 0 && options.resize_type != 1 &&
