@@ -1950,6 +1950,8 @@ Use COCO-Text v2 annotations in `cocotext.v2.zip`, 12-digit COCO filenames
 in `images/`, and HierText's `validation.jsonl.gz` and `validation/*.jpg`
 under one source directory. From the repository root run
 
+To evaluate the exact compiler input, repeat the command with the corresponding single-output [1, 512] ONNX and a separate directory. Retrieval normalizes the features even if the graph omits final L2 normalization. Set `--ort-threads 1` to limit CPU contention on shared hosts. The default is four intra-op threads. This option applies only to ONNX Runtime.
+
 ```bash
 python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
 ```

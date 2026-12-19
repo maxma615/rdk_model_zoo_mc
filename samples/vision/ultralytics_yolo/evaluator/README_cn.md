@@ -1936,6 +1936,8 @@ DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v
 `images/*.jpg`、HierText 的 `validation.jsonl.gz` 和 `validation/*.jpg`。
 在仓库根目录执行以下命令，DESTINATION 应为尚不存在的目录。
 
+核对编译输入时，换用对应的单输出 [1, 512] ONNX 和独立目录重复评测。即使图中省略末端 L2 归一化，检索评分仍会归一化特征。共享主机可用 `--ort-threads 1` 减少 CPU 争用。该参数只用于 ONNX Runtime，默认使用四个算子内线程。
+
 ```bash
 python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
 ```
