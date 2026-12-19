@@ -1988,6 +1988,13 @@ the projection of the 3D box. All difficulties are included. Unmatched
 targets contribute only to target counts. Errors are null for groups with
 no matches. Report coverage alongside errors and keep AP3D as the primary metric.
 
+The `by_depth` array groups targets by ground-truth camera Z in metres.
+Ranges include the lower bound and exclude the upper bound. The boundaries
+are 0, 20, 40 and 60 m, with `max_m: null` for the last group.
+Each group also reports `bias_m`, the mean predicted minus true Z of
+matched targets. Positive values indicate overestimation. Each run uses
+its own matches, so compare counts when interpreting changes in error.
+
 ### YOLO26-Distill COCO val2017
 
 From the repository root, evaluate the six-head 640-pixel float graph.
