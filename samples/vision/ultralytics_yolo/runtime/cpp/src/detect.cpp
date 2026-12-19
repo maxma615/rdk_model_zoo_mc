@@ -35,6 +35,7 @@
 #include "backend.hpp"
 #include "objects365.hpp"
 #include "yolo.hpp"
+#include "world_geometry.hpp"
 #include "v5_v7.hpp"
 
 namespace yolo {
@@ -46,7 +47,7 @@ const int kClasses = 80;
 // Letterbox (resize_type 1) or plain resize (0) to the model input, tracking
 // the source mapping. Same arithmetic as the released detect sample.
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
-                         int resize_type, ImageTransform* transform, bool nearest) {
+                         int resize_type, ImageTransform* transform, bool nearest, bool world) {
   cv::Mat result;
   if (resize_type == 0) {
     cv::resize(image, result, cv::Size(input_w, input_h), 0, 0,
@@ -58,14 +59,22 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
     return result;
   }
 
-  const float scale = std::min(static_cast<float>(input_h) / image.rows,
-                               static_cast<float>(input_w) / image.cols);
-  const int resized_w = static_cast<int>(image.cols * scale);
-  const int resized_h = static_cast<int>(image.rows * scale);
-  transform->scale_x = scale;
-  transform->scale_y = scale;
-  transform->shift_x = (input_w - resized_w) / 2;
-  transform->shift_y = (input_h - resized_h) / 2;
+  int resized_w, resized_h;
+  if (world) {
+    const auto geometry = world_letterbox(image.rows, image.cols, input_h, input_w);
+    resized_w = geometry.width;
+    resized_h = geometry.height;
+    *transform = geometry.transform;
+  } else {
+    const float scale = std::min(static_cast<float>(input_h) / image.rows,
+                                 static_cast<float>(input_w) / image.cols);
+    resized_w = static_cast<int>(image.cols * scale);
+    resized_h = static_cast<int>(image.rows * scale);
+    transform->scale_x = scale;
+    transform->scale_y = scale;
+    transform->shift_x = (input_w - resized_w) / 2;
+    transform->shift_y = (input_h - resized_h) / 2;
+  }
   const int right = input_w - resized_w - transform->shift_x;
   const int bottom = input_h - resized_h - transform->shift_y;
 
@@ -154,6 +163,8 @@ struct YoloDetect::Impl {
   }
 
   void bind_outputs(const std::vector<OutputShape>& shapes) {
+    if (cfg.head == "world" && cfg.resize_type != 1)
+      throw std::invalid_argument("World requires letterbox resizing");
     if (v7()) {
       const bool p6 = plan.input_h == 1280;
       if (v3() && (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 0))
@@ -177,7 +188,7 @@ struct YoloDetect::Impl {
     }
     // Try the requested protocol first, then fall back for auto mode.
     std::vector<BoxDecode> candidates;
-    if (demo() || open_images() || cfg.head == "objv1" || cfg.head == "ltrb" || levels() != 3) {
+    if (demo() || open_images() || cfg.head == "objv1" || cfg.head == "world" || cfg.head == "ltrb" || levels() != 3) {
       candidates.push_back(BoxDecode::kDirectLtrb);
     } else if (cfg.head == "dfl") {
       candidates.push_back(BoxDecode::kDfl);
@@ -244,7 +255,7 @@ YoloDetect::Prepared YoloDetect::preprocess(const Input& input) const {
   Prepared prepared;
   const cv::Mat resized =
       preprocess_frame(source, impl_->plan.input_h, impl_->plan.input_w,
-                       impl_->cfg.resize_type, &prepared.transform, impl_->v7());
+                       impl_->cfg.resize_type, &prepared.transform, impl_->v7(), impl_->cfg.head == "world");
   cv::Mat yuv;
   cv::cvtColor(resized, yuv, cv::COLOR_BGR2YUV_I420);
   const uint8_t* y = yuv.ptr<uint8_t>();
@@ -380,7 +391,8 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
         float x1, y1, x2, y2;
         box_from_distances(w + 0.5f, h + 0.5f, ltrb,
                            static_cast<float>(stride), &x1, &y1, &x2, &y2);
-        if (!impl_->open_images() && !map_to_source(&x1, &y1, &x2, &y2, raw.transform,
+        if (!impl_->open_images() && impl_->cfg.head != "world" &&
+            !map_to_source(&x1, &y1, &x2, &y2, raw.transform,
                            raw.source_cols, raw.source_rows)) {
           continue;
         }
@@ -408,8 +420,8 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
       detection.y1 = static_cast<float>(box.y);
       detection.x2 = static_cast<float>(box.x + box.width);
       detection.y2 = static_cast<float>(box.y + box.height);
-      // Open Images suppresses overlapping boxes on the padded input canvas.
-      if (impl_->open_images() &&
+      // Open Images and World suppress overlapping boxes on the padded input canvas.
+      if ((impl_->open_images() || impl_->cfg.head == "world") &&
           !map_to_source(&detection.x1, &detection.y1, &detection.x2, &detection.y2,
                          raw.transform, raw.source_cols, raw.source_rows)) continue;
       result.detections.push_back(detection);

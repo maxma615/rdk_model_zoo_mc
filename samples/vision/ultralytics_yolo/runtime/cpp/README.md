@@ -136,6 +136,12 @@ runtime/cpp/run.sh --task segment /models/segmentation.bin test_data/bus.jpg /tm
 runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jpg
 ```
 
+For YOLO-World and Worldv2 exported with the fixed COCO 80-class vocabulary and direct LTRB outputs, select `--head world` explicitly. This mode uses letterboxing, runs per-class NMS on the padded canvas and maps boxes back with the actual horizontal and vertical resize factors. It discards boxes with zero area after clipping. Equal-score ties can resolve differently from NumPy. Re-run the benchmark with this option before reporting performance for this mode.
+
+```bash
+runtime/cpp/run.sh --task detect --head world --score-thres 0.001 --nms-thres 0.7 /models/yolov8s-worldv2.hbm test_data/bus.jpg /tmp/world.jpg
+```
+
 <a id="parameters"></a>
 ## Parameters
 
@@ -146,7 +152,7 @@ Detect/pose/segment draw a result image; classify prints Top-K only.
 | Option | Default | Meaning |
 |---|---|---|
 | `--task` | `detect` | Task runtime: detect, segment, pose, classify, reid or obb |
-| `--head` | `auto` | auto/dfl/ltrb; detect only |
+| `--head` | `auto` | auto/dfl/ltrb/world; detect only |
 | `--max-det` | unlimited | Global post-NMS output limit for detect, obb and segment. Use 100 for Web benchmarks. The JSON records an explicit limit as max_det. |
 | `--score-thres` | `0.25` | Score cutoff (raw-logit comparison internally) |
 | `--nms-thres` | `0.7` detect, `0.45` segment/pose, `0.2` obb | NMS IoU threshold |

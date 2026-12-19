@@ -278,7 +278,7 @@ void print_usage(const char* program) {
 #ifdef YOLO_RTDETR
       << "  --rtdetr-decoder FILE  detect with 640x640 stretch and CPU decoder\n"
 #endif
-      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny|oiv7|oiv7-p6|objv1|plate|visdrone\n"
+      << "  --head auto|dfl|world|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny|oiv7|oiv7-p6|objv1|plate|visdrone\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -462,12 +462,13 @@ Options parse_options(int argc, char** argv) {
       (options.output_path.size() < 4 ||
        options.output_path.substr(options.output_path.size() - 4) != ".png"))
     throw std::runtime_error("Semantic class IDs require a lossless .png output");
-  if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
+  if (options.head != "auto" && options.head != "dfl" && options.head != "world" &&
+      options.head != "ltrb" &&
       options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7" &&
       options.head != "v3" && options.head != "v3-tiny" &&
       options.head != "oiv7" && options.head != "oiv7-p6" && options.head != "objv1" &&
       options.head != "plate" && options.head != "visdrone")
-    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3, v3-tiny, oiv7, oiv7-p6, objv1, plate or visdrone");
+    throw std::runtime_error("--head must be auto, world, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3, v3-tiny, oiv7, oiv7-p6, objv1, plate or visdrone");
   if ((options.head == "plate" || options.head == "visdrone") &&
       (options.task != "detect" || options.resize_type != 1))
     throw std::invalid_argument("Demo weights require --task detect --resize-type 1");
@@ -483,6 +484,8 @@ Options parse_options(int argc, char** argv) {
     throw std::invalid_argument("YOLOv3 requires --task detect --resize-type 0");
   if (options.head == "v5-v7" && (options.task != "detect" || options.resize_type != 0))
     throw std::invalid_argument("v5-v7 requires --task detect --resize-type 0");
+  if (options.head == "world" && (options.task != "detect" || options.resize_type != 1))
+    throw std::runtime_error("--head world requires detect with letterbox resizing");
   if (options.resize_type != 0 && options.resize_type != 1 &&
       !(options.task == "classify" && options.resize_type == 2))
     throw std::runtime_error("--resize-type must be 0 or 1, or 2 for classify");
@@ -844,6 +847,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
       (options.head == "oiv7" || options.head == "oiv7-p6") ? "native_cpp_oiv7_ltrb" :
       (options.head == "v3" || options.head == "v3-tiny") ? "native_cpp_yolov3_v7" :
       options.head == "v5-v7" ? "native_cpp_yolov5_v7" :
+      options.head == "world" ? "native_cpp_world_ltrb" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_ltrb"
                                 : "native_cpp_yolo_dfl",
       "detections", "in_memory_bgr_to_detections",
