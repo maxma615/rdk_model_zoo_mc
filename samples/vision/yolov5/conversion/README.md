@@ -592,6 +592,15 @@ Use opset 11, 640-square RGB divided by 255, centred letterboxing with padding 1
 
 `runtime/python/segmentation.py` is a numerical helper for letterboxing, output binding and ROI mask decoding. It does not load models, call the SDK or write files. Use the `eval_v7_seg` entry point above for inference. Board artifacts must contain a single model with packed NV12 on X5 or separate Y/UV planes on S-series boards.
 
+For v7 segmentation, round the scaled image dimensions before padding to match the runtime. Run the shared mapper in the target toolchain container. Replace `s100` with your board and point `cal_images` to representative training images.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/mapper.py --platform s100 \
+  --onnx seg-n/model.onnx --cal-images cal_images --cal-sample false \
+  --calibration-resize letterbox-round --calibration-pad 114 \
+  --calibration-interpolation linear --output-dir seg-n/models --ws seg-n/work
+```
+
 ## YOLOv5 v7.0 P6 detection
 
 Use the original v7.0 checkpoints for n6, s6, m6, l6 and x6. These anchor-based weights

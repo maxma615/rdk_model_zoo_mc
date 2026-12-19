@@ -589,6 +589,15 @@ python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx 
 
 `runtime/python/segmentation.py` 是纯数值模块。它提供等比例填充、输出绑定与 ROI 掩码解码，不负责加载模型、调用 SDK 或写文件。请使用上面的 `eval_v7_seg` 入口运行推理。板端制品须为单模型，X5 使用打包 NV12，S 系列使用独立 Y/UV 平面。
 
+v7 分割在填充前对缩放尺寸四舍五入，与推理预处理保持一致。在目标工具链容器中运行共享转换脚本，将 `s100` 换成目标板卡，`cal_images` 指向有代表性的训练图片。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/mapper.py --platform s100 \
+  --onnx seg-n/model.onnx --cal-images cal_images --cal-sample false \
+  --calibration-resize letterbox-round --calibration-pad 114 \
+  --calibration-interpolation linear --output-dir seg-n/models --ws seg-n/work
+```
+
 ## YOLOv5 v7.0 P6 检测
 
 n6、s6、m6、l6、x6 使用 v7.0 原版锚框权重。四路 NHWC 输出步长为 8、16、32、64。
