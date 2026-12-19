@@ -1978,6 +1978,16 @@ The evaluator uses the upstream 3D validator with checkpoint-specific log-depth
 bins. It hashes the ordered stereo pairs, camera calibration and labels. The
 image count refers to pairs. The 540-pair dev split is never a test result.
 
+For 84-channel S3D, add `--depth-errors` to either FP32 or board replay.
+The extra `depth_errors` JSON section reports target and match counts, mean
+absolute camera-Z error in metres (`mae_m`) and mean absolute error divided
+by ground-truth depth (`abs_rel`, a ratio). In each frame, predictions in
+descending confidence order match the remaining same-class left-image
+annotation with highest IoU at or above 0.50. The predicted rectangle is
+the projection of the 3D box. All difficulties are included. Unmatched
+targets contribute only to target counts. Errors are null for groups with
+no matches. Report coverage alongside errors and keep AP3D as the primary metric.
+
 ### YOLO26-Distill COCO val2017
 
 From the repository root, evaluate the six-head 640-pixel float graph.
