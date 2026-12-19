@@ -44,9 +44,10 @@ const int kStrides[3] = {8, 16, 32};
 const int kMces = 32;      // mask coefficients
 
 // Letterbox (resize_type 1) or plain resize (0), tracking the source
-// mapping. Arithmetic identical to the released segment sample.
+// mapping for the selected model family.
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
-                         int resize_type, bool proposals, ImageTransform* transform, bool v7) {
+                         int resize_type, bool use_resized_scale,
+                         ImageTransform* transform, bool v7) {
   cv::Mat result;
   if (resize_type == 0) {
     cv::resize(image, result, cv::Size(input_w, input_h));
@@ -57,22 +58,20 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
     return result;
   }
 
+  const double ratio = std::min(static_cast<double>(input_h) / image.rows,
+                                static_cast<double>(input_w) / image.cols);
   transform->scale_x =
       std::min(1.0f * input_h / image.rows, 1.0f * input_w / image.cols);
   transform->scale_y = transform->scale_x;
-  if (transform->scale_x <= 0 || transform->scale_y <= 0)
-    throw std::runtime_error("Invalid scale factor");
   int new_w = static_cast<int>(image.cols * transform->scale_x);
   int new_h = static_cast<int>(image.rows * transform->scale_y);
-  if (proposals) {
-    const double scale = std::min(double(input_h) / image.rows, double(input_w) / image.cols);
-    new_w = std::clamp(int(image.cols * scale), 1, input_w);
-    new_h = std::clamp(int(image.rows * scale), 1, input_h);
-    transform->scale_x = float(new_w) / image.cols;
-    transform->scale_y = float(new_h) / image.rows;
-  }
-  if (v7) {
-    const double ratio = 640.0 / std::max(image.cols, image.rows);
+  if (use_resized_scale) {
+    // Match Python's integer letterbox dimensions and per-axis inverse.
+    new_w = std::clamp(static_cast<int>(image.cols * ratio), 1, input_w);
+    new_h = std::clamp(static_cast<int>(image.rows * ratio), 1, input_h);
+    transform->scale_x = static_cast<float>(new_w) / image.cols;
+    transform->scale_y = static_cast<float>(new_h) / image.rows;
+  } else if (v7) {
     new_w = std::max(1, cvRound(image.cols * ratio));
     new_h = std::max(1, cvRound(image.rows * ratio));
   }
@@ -180,7 +179,9 @@ YoloSegment::Prepared YoloSegment::preprocess(const Input& input) const {
   Prepared prepared;
   const cv::Mat preprocessed =
       preprocess_frame(source, impl_->plan.input_h, impl_->plan.input_w,
-                       impl_->cfg.resize_type, impl_->cfg.classes == 1, &prepared.transform, impl_->v7);
+                       impl_->cfg.resize_type,
+                       impl_->cfg.classes == 1 || impl_->cfg.classes == 365,
+                       &prepared.transform, impl_->v7);
   // The segment renderer composites on the model-input frame, so the frame
   // is owned per call and carried through the stages.
   prepared.model_frame_bgr.assign(
