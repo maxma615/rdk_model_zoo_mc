@@ -29,7 +29,15 @@ def evaluate(args):
     from pycocotools.coco import COCO
 
     annotation = args.root / "annotations/instances_val2017.json"
-    truth = COCO(str(annotation))
+    if args.capture_only:
+        # Keep image and category metadata, leaving ground-truth masks on the host.
+        data = json.loads(annotation.read_bytes())
+        truth = COCO()
+        truth.dataset = dict(images=data["images"], categories=data["categories"])
+        del data
+        truth.createIndex()
+    else:
+        truth = COCO(str(annotation))
     manifest = json.loads(args.manifest.read_text())
     closed = manifest["mode"] == "closed-set"
     if closed and manifest["variant"] not in {"yolov9c-seg", "yolov9e-seg"}:
@@ -38,7 +46,7 @@ def evaluate(args):
     ids = sorted(truth.getImgIds())
     if len(ids) != 5000:
         raise ValueError("Expected the full 5000-image COCO val2017 split")
-    model_sha = hashlib.sha256(args.model.read_bytes()).hexdigest()
+    model_sha = file_digest(args.model)
     if args.backend == "onnx" and manifest["onnx_sha256"] != model_sha:
         raise ValueError("Segmentation manifest and ONNX differ")
     predict = predictor(args, classes=80, conf=CONF)
@@ -77,6 +85,7 @@ def evaluate(args):
 
 
 def file_digest(path):
+    """Hash the model or prediction stream without loading it into memory."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -85,6 +94,7 @@ def file_digest(path):
 
 
 def score_capture(directory, root):
+    """Verify a complete board capture against the host validation set."""
     from pycocotools.coco import COCO
 
     scores = json.loads((directory / "capture.json").read_text())
@@ -103,6 +113,7 @@ def score_capture(directory, root):
 
 
 def score_records(truth, records, scores):
+    """Compute COCO box and mask AP from the same verified predictions."""
     if file_digest(records) != scores["records_sha256"]:
         raise ValueError("Prediction digest mismatch")
     from pycocotools.cocoeval import COCOeval
