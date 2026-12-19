@@ -401,3 +401,14 @@ build-rt/ultralytics_yolo_cpp --task detect --resize-type 0 --no-save \
 Pass the corresponding .bin on X5. Repeat with two streams and a different JSON path. Each stream owns an encoder and a decoder with two intra-op threads. End-to-end timing includes BGR resize, NV12 conversion, encoding, feature copies and transpose, CPU decoding, global top-300 query/class selection and coordinate restoration. There is no NMS. The model tool measures the encoder alone. Record both SHA-256 digests and the ONNX Runtime version.
 
 On memory-constrained boards append `--capture-only` to the COCO evaluation command. Copy the complete output directory to the host and run `python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco score capture --root coco` from the repository root. Scoring checks image, annotation and prediction digests.
+
+### Replay a captured pair on a host
+
+From the C++ runtime directory, build with a C++17 compiler. The replay tool uses the same decoder as the benchmark and needs no board SDK.
+
+```bash
+c++ -std=c++17 -O2 -Iinc src/stereo_replay.cpp -o /tmp/stereo_replay
+/tmp/stereo_replay pair.f32 cameras/000001.camera > boxes.txt
+```
+
+Use the exact pair and checkpoint that produced the camera file. Input is one contiguous native-endian FP32 tensor from `stereo_capture` with shape 1 × 84 × 9828. For a 14-channel historical checkpoint, use its own camera file and append `--siamese`. Each line gives class ID, confidence, center x/y/z in metres, length/width/height in metres and yaw in radians. An empty successful result means no boxes. Compare rows in order with the upstream postprocessor on the same tensor. This host check contributes no board timing data.

@@ -370,3 +370,14 @@ build-rt/ultralytics_yolo_cpp --task detect --resize-type 0 --no-save \
 X5 请传入对应的 .bin。双路测试需将并发数改成 2 并使用另一个输出文件。每路独立分配编码器和解码器，CPU 解码器使用两个算子内线程。端到端从内存中的 BGR 图像开始，包含缩放、NV12 转换、编码、特征复制与转置、CPU 解码、全局前 300 个查询与类别组合的选取以及坐标还原。此路径不做 NMS。单独的模型工具只能测到编码器。记录编码器和解码器的 SHA-256 以及 ONNX Runtime 版本。
 
 低内存板卡可在 COCO 评测命令上增加 `--capture-only`，将输出目录完整复制到主机，再从仓库根目录运行 `python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco score capture --root coco`。评分前会检查图像、标注及预测文件摘要。
+
+### 在主机上重放一对图像的输出
+
+在 C++ 运行时目录使用 C++17 编译器构建。重放工具复用测速程序的解码器，无需板端 SDK。
+
+```bash
+c++ -std=c++17 -O2 -Iinc src/stereo_replay.cpp -o /tmp/stereo_replay
+/tmp/stereo_replay pair.f32 cameras/000001.camera > boxes.txt
+```
+
+相机文件必须对应同一对图像和同一份权重。输入为 `stereo_capture` 保存的连续 FP32 张量，形状为 1 × 84 × 9828，主机与板端字节序须一致。历史 14 通道权重使用对应的相机文件并追加 `--siamese`。每行依次为类别编号、置信度、中心坐标 x/y/z（米）、长宽高（米）和偏航角（弧度）。执行成功且输出为空表示没有检测框。使用相同张量与上游后处理逐行对照，主机耗时不计入板端性能。
