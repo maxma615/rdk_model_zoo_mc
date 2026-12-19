@@ -2056,3 +2056,10 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.coco_bounded \
 COCO bbox 的 maxDets 规则，对每张图的每个类别稳定排序并保留前 100 个框。
 逐类评测后拼接精确率和召回率数组，再汇总全部 5,000 张图片的指标。
 密集输出需要预留数 GB 磁盘空间。
+### 早期 YOLO26 stereo3ddet-siamese（n/s/m/l）
+
+按[英文示例](README.md#historical-yolo26-stereo3ddet-siamese-nsml)从样例目录执行，使用独立的
+[Ultralytics 历史源码](https://github.com/ultralytics/ultralytics/tree/da65a1caaa0c18f01f08758b189b2c677b760dab)、配置目录和 KITTI Chen 标签缓存。
+X5 使用 opset 11，S100、S100P 和 S600 使用 opset 17。
+转换脚本 mapper_stereo.py、板端采集脚本 capture_yolo_s3d.py 和评测脚本 eval_yolo_s3d.py 都需加 `--siamese`。
+14 通道依次包括解码框、三类分数、视差、尺寸、朝向和深度。关闭稠密对齐，单独报告历史版本指标。暂不支持导出相机参数。

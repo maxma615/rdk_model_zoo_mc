@@ -2085,3 +2085,18 @@ files in the output directory hold the stable top 100 per image and
 category as required by COCO bbox maxDets. The evaluator combines the
 precision and recall arrays across categories before summarizing all
 5,000 images. Allow several gigabytes of free space for dense outputs.
+### Historical YOLO26 stereo3ddet-siamese (n/s/m/l)
+
+Use an isolated checkout of [Ultralytics da65a1c](https://github.com/ultralytics/ultralytics/tree/da65a1caaa0c18f01f08758b189b2c677b760dab)
+and a separate KITTI Chen label cache. Run from the sample directory with absolute paths.
+Use opset 11 for X5 and 17 for S100, S100P and S600.
+
+```bash
+export PYTHONPATH="$LEGACY_CHECKOUT:$PWD/../../.." YOLO_CONFIG_DIR="$(mktemp -d)"
+python conversion/yolo26/export_siamese.py --source "$WEIGHTS/yolo26n-stereo3ddet-siamese.pt" --output n17.onnx --opset 17
+python evaluator/eval_yolo_s3d.py --siamese --model n17.onnx --root "$KITTI_CHEN" --output n17.json
+```
+
+Pass `--siamese` to mapper_stereo.py and capture_yolo_s3d.py as well.
+The 14 channels contain decoded boxes, three class scores, disparity, dimensions, orientation
+and depth. Report legacy metrics separately with dense alignment disabled. Camera export is unavailable.
