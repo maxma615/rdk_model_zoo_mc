@@ -307,6 +307,11 @@ ReID requires explicit model and person-crop paths. The input is stretched to
 512-element L2-normalized vector. Detection and gallery matching are excluded.
 Run with `--pipeline-streams 1` and `--pipeline-streams 2` using separate JSON files.
 
+For segmentation E2E measurements, add `--max-det 100` and use the score
+and NMS thresholds from the evaluation protocol. The limit applies before
+mask reconstruction and is recorded as `max_det` in the benchmark JSON.
+Omitting it preserves the model's default selection and full evaluation.
+
 Bounded benchmark, available for every task:
 
 ```bash
