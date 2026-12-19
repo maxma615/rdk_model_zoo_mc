@@ -217,13 +217,14 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
 
-### YOLOv9 的 S600 补充验证
+### YOLOv9 导出与验证
 
 在仓库根目录用 `python -m samples.vision.ultralytics_yolo.conversion.export_v9`
 指定 `--weights`（yolov9t.pt、yolov9c-seg.pt 或 yolov9e-seg.pt）、`--annotation`
 （instances_val2017.json）、`--test-image` 和新的 `--output` 目录。
 v9e-seg 本次使用 `--disable-mkldnn`。脚本校验权重摘要、类别顺序及随机输入和真实图像上的
-框、分数与适用的掩码系数和原型，输出 opset 17 model.onnx 和 manifest.json。
+框、分数与适用的掩码系数和原型，输出 model.onnx 和 manifest.json。
+分割模型在 X5 上使用 `--opset 11`，在 S100、S100P 和 S600 上使用默认的 `--opset 17`。
 检测使用 evaluator.eval_yolo26_coco，分割使用 evaluator.eval_yoloe_prompt 并传入
 `--manifest`。闭集分割按 COCO 80 类计算框和掩码 AP，无需提示词。
 导出检查不能替代 5000 张图的浮点及板端评测。
