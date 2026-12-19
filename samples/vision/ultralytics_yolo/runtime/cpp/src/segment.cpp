@@ -353,7 +353,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
         const float y2 = cy + ltrb[3] * stride;
 
         if (x2 > x1 && y2 > y1 &&
-            (proposals || (x1 >= 0 && y1 >= 0 && x2 <= input_w && y2 <= input_h))) {
+            (proposals || (x1 < input_w && y1 < input_h && x2 > 0 && y2 > 0))) {
           Working det;
           det.x1 = x1;
           det.y1 = y1;
@@ -371,7 +371,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   std::cout << "[INFO] Detections before NMS: " << detections.size()
             << std::endl;
 
-  // The packed v7 head uses class-wise suppression.
+  // Python suppresses boxes within each class. Objects365 uses top-k only.
   std::vector<cv::Rect2d> nms_boxes;
   std::vector<float> nms_scores;
   std::vector<int> nms_indices;
@@ -382,7 +382,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
                                    det.y2 - det.y1));
     nms_scores.push_back(det.score);
   }
-  if (impl_->v7) {
+  if (!objects365 && !proposals) {
     for (int cls = 0; cls < impl_->cfg.classes; ++cls) {
       std::vector<cv::Rect2d> boxes;
       std::vector<float> scores;
@@ -399,7 +399,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     }
     std::stable_sort(nms_indices.begin(), nms_indices.end(),
                      [&](int i, int j) { return nms_scores[i] > nms_scores[j]; });
-    if (nms_indices.size() > 300) nms_indices.resize(300);
+    if (impl_->v7 && nms_indices.size() > 300) nms_indices.resize(300);
   } else if (objects365) {
     for (size_t i = 0; i < detections.size(); ++i) nms_indices.push_back(static_cast<int>(i));
   } else if (!nms_boxes.empty()) {
@@ -422,10 +422,10 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     Detection out;
     out.class_id = det.class_id;
     out.score = det.score;
-    out.x1 = det.x1;
-    out.y1 = det.y1;
-    out.x2 = det.x2;
-    out.y2 = det.y2;
+    out.x1 = std::max(0.f, det.x1);
+    out.y1 = std::max(0.f, det.y1);
+    out.x2 = std::min(static_cast<float>(input_w), det.x2);
+    out.y2 = std::min(static_cast<float>(input_h), det.y2);
 
     cv::Mat mce_mat(kMces, 1, CV_32F,
                     const_cast<float*>(det.mask_coeffs.data()));
@@ -480,7 +480,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     cv::Rect roi(x1, y1, mask_w, mask_h);
     cv::Mat roi_mask;
     cv::compare(resized_mask(roi), impl_->cfg.mask_threshold, roi_mask, cv::CMP_GT);
-    if (objects365) {
+    if (!impl_->v7 && !proposals) {
       // Python crops probabilities against the float box before returning
       // the integer ROI. A fractional origin excludes its first column/row.
       if (x1 < det.x1) roi_mask.col(0).setTo(0);
